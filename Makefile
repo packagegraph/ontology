@@ -54,11 +54,15 @@ endef
 $(foreach m,$(MODULES),$(eval $(call MODULE_VALIDATE,$(m))))
 
 # Validate all modules
-validate: validate-all validate-integration validate-negative validate-advisory validate-purls validate-publication
+validate: validate-all validate-integration validate-negative validate-advisory validate-purls validate-publication validate-rpm-contract
 
 .PHONY: validate-publication
 validate-publication:
 	@$(PYTHON) -m unittest discover -s tests -p 'test_namespace_publication.py' -v
+
+.PHONY: validate-rpm-contract
+validate-rpm-contract:
+	@$(PYTHON) -m unittest discover -s tests -p 'test_rpm_*.py' -v
 
 .PHONY: validate-purls
 validate-purls:
