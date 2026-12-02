@@ -331,7 +331,7 @@ dcterms:title a owl:AnnotationProperty ;
     rdfs:comment "Direct provision relationship between packages for efficient querying"@en ;
     rdfs:domain :Package ;
     rdfs:isDefinedBy : ;
-    rdfs:range :Package ;
+    rdfs:range :PackageEntity ;
     rdfs:subPropertyOf :provides .
 
 :downloadURL a owl:DatatypeProperty ;
