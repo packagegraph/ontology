@@ -559,44 +559,83 @@ The candidate unit is a concrete build and vulnerability. The disposition comes 
 PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
 PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
 
-SELECT DISTINCT ?range ?ecosystem ?release ?scheme ?expression ?lower ?lowerInclusive
+SELECT DISTINCT ?range ?rangeType ?ecosystem ?release ?scheme ?expression ?lower ?lowerInclusive
                 ?upper ?upperInclusive ?limit ?listedVersion
+                ?sourceEvent ?unpairedEvent ?eventType ?eventVersion
 WHERE {
   ?vuln (sec:cveId|sec:cveEntity/sec:cveId|sec:osvId|sec:aliasId) "CVE-2024-5678" ; sec:hasAffectedRange ?range .
   ?range (sec:affectsPackageName|sec:affectsIdentity/pkg:identityName|sec:affectsPurl|sec:affectsIdentity/pkg:purl) ?key ;
-         sec:rangeType ?type .
+         sec:rangeType ?rangeType .
   FILTER(STR(?key) = "openssl")
-  FILTER(?type IN (sec:range-ecosystem, sec:range-semver))
+  FILTER(?rangeType IN (sec:range-ecosystem, sec:range-semver))
   OPTIONAL { ?range sec:affectsEcosystem ?ecosystem }
   OPTIONAL { ?range sec:affectsRelease ?release }
   OPTIONAL { ?range sec:versionScheme ?scheme }
   OPTIONAL { ?range sec:rangeExpression ?expression }
-  OPTIONAL { ?range sec:affectedVersionString ?listedVersion }
-  OPTIONAL { ?range sec:lowerBound ?lo . OPTIONAL { ?range sec:lowerBoundInclusive ?loInc } }
-  OPTIONAL { ?range sec:upperBound ?hi . OPTIONAL { ?range sec:upperBoundInclusive ?hiInc } }
+  # Different boundary facts can make pairing ambiguous. Equal facts can have several witnesses.
+  BIND(EXISTS {
+    ?range sec:hasRangeEvent ?a, ?b .
+    ?a sec:eventType ?kindA ; sec:eventVersion ?vA . ?b sec:eventType ?kindB ; sec:eventVersion ?vB .
+    FILTER((?kindA = ?kindB && ?kindA != sec:event-limit && ?vA != ?vB) ||
+           (?kindA = sec:event-fixed && ?kindB = sec:event-last-affected))
+  } AS ?ambiguous)
+  BIND(?ambiguous || EXISTS {
+    ?range sec:hasRangeEvent ?a, ?b . ?a sec:eventType ?kind . ?b sec:eventType ?kind .
+    FILTER(!sameTerm(?a, ?b))
+  } AS ?separate)
+  { BIND(true AS ?intervalRow) }
+  UNION { ?range sec:affectedVersionString ?separateVersion }
+  UNION { ?range sec:hasRangeEvent ?sourceEvent . ?sourceEvent sec:eventType ?eventType ; sec:eventVersion ?eventVersion }
+  UNION { ?range sec:limitEvent ?separateLimit .
+          FILTER NOT EXISTS { ?range sec:hasRangeEvent ?cap . ?cap sec:eventType sec:event-limit ; sec:eventVersion ?separateLimit } }
+  FILTER((BOUND(?intervalRow) && !?ambiguous && (!?separate ||
+           EXISTS { ?range (sec:lowerBound|sec:upperBound) ?bound } ||
+           EXISTS { ?range sec:hasRangeEvent/sec:eventType ?kind . FILTER(?kind != sec:event-limit) })) ||
+         (BOUND(?separateVersion) && ?separate) || (BOUND(?separateLimit) && ?ambiguous) ||
+         (BOUND(?sourceEvent) && (?ambiguous || EXISTS {
+           ?range sec:hasRangeEvent ?other . ?other sec:eventType ?eventType . FILTER(!sameTerm(?other, ?sourceEvent)) })))
   OPTIONAL {
-    ?range sec:hasRangeEvent ?intro .
-    ?intro sec:eventType sec:event-introduced ; sec:eventVersion ?introduced .
-    BIND(true AS ?introducedInclusive)
+    ?range sec:hasRangeEvent ?unpairedEvent .
+    FILTER(?ambiguous && ?eventType != sec:event-limit && sameTerm(?unpairedEvent, ?sourceEvent))
+  }
+  OPTIONAL { ?range sec:affectedVersionString ?ordinaryVersion . FILTER(BOUND(?intervalRow) && !?separate) }
+  BIND(COALESCE(?separateVersion, ?ordinaryVersion) AS ?listedVersion)
+  OPTIONAL {
+    { ?range sec:lowerBound ?lower . OPTIONAL { ?range sec:lowerBoundInclusive ?lowerInclusive } }
+    UNION { ?range sec:hasRangeEvent ?intro .
+            ?intro sec:eventType sec:event-introduced ; sec:eventVersion ?lower .
+            FILTER NOT EXISTS { ?range sec:lowerBound ?canonical }
+            BIND(true AS ?lowerInclusive) }
+    FILTER(BOUND(?intervalRow))
   }
   OPTIONAL {
-    ?range sec:hasRangeEvent ?end .
-    ?end sec:eventType ?endType ; sec:eventVersion ?ended .
-    FILTER(?endType IN (sec:event-fixed, sec:event-last-affected))
-    BIND(?endType = sec:event-last-affected AS ?endInclusive)
+    { ?range sec:upperBound ?upper . OPTIONAL { ?range sec:upperBoundInclusive ?upperInclusive } }
+    UNION { ?range sec:hasRangeEvent ?end . ?end sec:eventType ?endType ; sec:eventVersion ?upper .
+            FILTER(?endType IN (sec:event-fixed, sec:event-last-affected))
+            FILTER NOT EXISTS { ?range sec:upperBound ?canonical }
+            BIND(?endType = sec:event-last-affected AS ?upperInclusive) }
+    FILTER(BOUND(?intervalRow))
   }
   OPTIONAL {
-    { ?range sec:limitEvent ?limit }
-    UNION { ?range sec:hasRangeEvent ?cap . ?cap sec:eventType sec:event-limit ; sec:eventVersion ?limit }
+    { ?range sec:limitEvent ?oneLimit }
+    UNION { ?range sec:hasRangeEvent ?cap . ?cap sec:eventType sec:event-limit ; sec:eventVersion ?oneLimit }
+    FILTER(BOUND(?intervalRow) && NOT EXISTS {
+      ?range sec:hasRangeEvent ?otherCap . ?otherCap sec:eventType sec:event-limit ; sec:eventVersion ?otherLimit .
+      FILTER(?otherLimit != ?oneLimit)
+    })
   }
-  BIND(COALESCE(?lo, ?introduced) AS ?lower)
-  BIND(COALESCE(?hi, ?ended) AS ?upper)
-  BIND(IF(BOUND(?lo), ?loInc, ?introducedInclusive) AS ?lowerInclusive)
-  BIND(IF(BOUND(?hi), ?hiInc, ?endInclusive) AS ?upperInclusive)
+  BIND(IF(BOUND(?sourceEvent) && ?eventType = sec:event-limit, ?eventVersion,
+          COALESCE(?oneLimit, ?separateLimit)) AS ?limit)
 }
 ```
 
-The unit is one published range, with an additional row per explicitly listed version. Bounds use the range's own scheme and inclusion flags. The legacy introduced, fixed and last-affected events stay paired by range. A limit caps evaluation without asserting a fix. An unbound inclusion flag on an explicit bound remains unspecified. A consumer applies the ecosystem comparator or reads qualified matches from CQ-SEC-01. The input key can be a package name or an exact versionless PURL. Results retain the ecosystem and distribution release when supplied. Git commit ranges have a separate comparison domain.
+A canonical interval has one range node with its own bounds and inclusion flags. Legacy events also supply an interval when each boundary role has at most one distinct type and version. Two source events reporting the same introduction or endpoint retain their identities in `?sourceEvent` rows alongside the determined interval. When distinct boundary facts leave pairing undetermined, each boundary row binds `?unpairedEvent`, `?eventType` and `?eventVersion` and leaves the interval columns unbound.
+
+Limits apply to the entire OSV range. A single value can accompany the interval. Different limits get independent `?limit` rows with their event identities, and the interval keeps its own row. OSV admits a candidate through the limit check if it precedes any limit under the range comparator. Each `sec:affectedVersionString` independently asserts membership. Listed versions appear alongside the interval in the simple case and on separate rows when there are repeated events.
+
+The input key can be a package name or an exact versionless PURL. Results identify the range type, along with the ecosystem and distribution release when supplied. An absent boundary, inclusion flag or limit means the graph supplies no such value for that row. A reported limit caps evaluation. The existing OSV collector emits introductions, fixes and last-affected events, and omits limits. Its vulnerability-level `sec:affectsVersion` links also have no range identifier. [OSV collector](https://github.com/packagegraph/platform/blob/89c0e7f5fa95662ea0f4512acb6cd0246db92581/etl/pg-collect/src/osv.rs#L373-L544)
+
+To recover exact intervals, consult the publishing record. For example, PyPA identifies the three Django release lines in PYSEC-2022-2. For OSV event data, sort SEMVER events by semantic version precedence and ECOSYSTEM events by the ecosystem comparator before evaluating the ordered status changes and limits. OSV permits unsorted JSON arrays. An introduced value of `"0"` precedes every version. Blank-node labels and RDF iteration order carry no ordering semantics. Git ranges require repository ancestry and are outside this version query. An evaluated interval can be recorded on its own `sec:AffectedRange` with `prov:wasDerivedFrom` pointing to the source. CQ-SEC-01 reads qualified matches. [PyPA advisory](https://github.com/pypa/advisory-database/blob/main/vulns/django/PYSEC-2022-2.yaml) · [OSV range evaluation](https://ossf.github.io/osv-schema/#evaluation)
 
 **Status:** ANSWER-TESTED
 
@@ -2135,11 +2174,12 @@ PREFIX mvn: <https://purl.org/packagegraph/ontology/maven#>
 PREFIX owl: <http://www.w3.org/2002/07/owl#>
 PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 
-SELECT DISTINCT ?range ?ecosystem ?release ?scheme ?expression ?lower ?lowerInclusive
+SELECT DISTINCT ?range ?rangeType ?ecosystem ?release ?scheme ?expression ?lower ?lowerInclusive
                 ?upper ?upperInclusive ?limit ?listedVersion
+                ?sourceEvent ?unpairedEvent ?eventType ?eventVersion
 WHERE {
   ?vuln (sec:cveId|sec:cveEntity/sec:cveId|sec:osvId|sec:aliasId) "CVE-2022-22965" ; sec:hasAffectedRange ?range .
-  ?range sec:rangeType ?type . FILTER(?type IN (sec:range-ecosystem, sec:range-semver))
+  ?range sec:rangeType ?rangeType . FILTER(?rangeType IN (sec:range-ecosystem, sec:range-semver))
   {
     ?range (sec:affectsPurl|sec:affectsIdentity/pkg:purl) ?purl .
     FILTER(STR(?purl) = "pkg:maven/org.springframework/spring-beans")
@@ -2152,32 +2192,64 @@ WHERE {
   OPTIONAL { ?range sec:affectsRelease ?release }
   OPTIONAL { ?range sec:versionScheme ?scheme }
   OPTIONAL { ?range sec:rangeExpression ?expression }
-  OPTIONAL { ?range sec:affectedVersionString ?listedVersion }
-  OPTIONAL { ?range sec:lowerBound ?lo . OPTIONAL { ?range sec:lowerBoundInclusive ?loInc } }
-  OPTIONAL { ?range sec:upperBound ?hi . OPTIONAL { ?range sec:upperBoundInclusive ?hiInc } }
+  # Different boundary facts can make pairing ambiguous. Equal facts can have several witnesses.
+  BIND(EXISTS {
+    ?range sec:hasRangeEvent ?a, ?b .
+    ?a sec:eventType ?kindA ; sec:eventVersion ?vA . ?b sec:eventType ?kindB ; sec:eventVersion ?vB .
+    FILTER((?kindA = ?kindB && ?kindA != sec:event-limit && ?vA != ?vB) ||
+           (?kindA = sec:event-fixed && ?kindB = sec:event-last-affected))
+  } AS ?ambiguous)
+  BIND(?ambiguous || EXISTS {
+    ?range sec:hasRangeEvent ?a, ?b . ?a sec:eventType ?kind . ?b sec:eventType ?kind .
+    FILTER(!sameTerm(?a, ?b))
+  } AS ?separate)
+  { BIND(true AS ?intervalRow) }
+  UNION { ?range sec:affectedVersionString ?separateVersion }
+  UNION { ?range sec:hasRangeEvent ?sourceEvent . ?sourceEvent sec:eventType ?eventType ; sec:eventVersion ?eventVersion }
+  UNION { ?range sec:limitEvent ?separateLimit .
+          FILTER NOT EXISTS { ?range sec:hasRangeEvent ?cap . ?cap sec:eventType sec:event-limit ; sec:eventVersion ?separateLimit } }
+  FILTER((BOUND(?intervalRow) && !?ambiguous && (!?separate ||
+           EXISTS { ?range (sec:lowerBound|sec:upperBound) ?bound } ||
+           EXISTS { ?range sec:hasRangeEvent/sec:eventType ?kind . FILTER(?kind != sec:event-limit) })) ||
+         (BOUND(?separateVersion) && ?separate) || (BOUND(?separateLimit) && ?ambiguous) ||
+         (BOUND(?sourceEvent) && (?ambiguous || EXISTS {
+           ?range sec:hasRangeEvent ?other . ?other sec:eventType ?eventType . FILTER(!sameTerm(?other, ?sourceEvent)) })))
   OPTIONAL {
-    ?range sec:hasRangeEvent ?intro .
-    ?intro sec:eventType sec:event-introduced ; sec:eventVersion ?introduced .
-    BIND(true AS ?introducedInclusive)
+    ?range sec:hasRangeEvent ?unpairedEvent .
+    FILTER(?ambiguous && ?eventType != sec:event-limit && sameTerm(?unpairedEvent, ?sourceEvent))
+  }
+  OPTIONAL { ?range sec:affectedVersionString ?ordinaryVersion . FILTER(BOUND(?intervalRow) && !?separate) }
+  BIND(COALESCE(?separateVersion, ?ordinaryVersion) AS ?listedVersion)
+  OPTIONAL {
+    { ?range sec:lowerBound ?lower . OPTIONAL { ?range sec:lowerBoundInclusive ?lowerInclusive } }
+    UNION { ?range sec:hasRangeEvent ?intro .
+            ?intro sec:eventType sec:event-introduced ; sec:eventVersion ?lower .
+            FILTER NOT EXISTS { ?range sec:lowerBound ?canonical }
+            BIND(true AS ?lowerInclusive) }
+    FILTER(BOUND(?intervalRow))
   }
   OPTIONAL {
-    ?range sec:hasRangeEvent ?end .
-    ?end sec:eventType ?endType ; sec:eventVersion ?ended .
-    FILTER(?endType IN (sec:event-fixed, sec:event-last-affected))
-    BIND(?endType = sec:event-last-affected AS ?endInclusive)
+    { ?range sec:upperBound ?upper . OPTIONAL { ?range sec:upperBoundInclusive ?upperInclusive } }
+    UNION { ?range sec:hasRangeEvent ?end . ?end sec:eventType ?endType ; sec:eventVersion ?upper .
+            FILTER(?endType IN (sec:event-fixed, sec:event-last-affected))
+            FILTER NOT EXISTS { ?range sec:upperBound ?canonical }
+            BIND(?endType = sec:event-last-affected AS ?upperInclusive) }
+    FILTER(BOUND(?intervalRow))
   }
   OPTIONAL {
-    { ?range sec:limitEvent ?limit }
-    UNION { ?range sec:hasRangeEvent ?cap . ?cap sec:eventType sec:event-limit ; sec:eventVersion ?limit }
+    { ?range sec:limitEvent ?oneLimit }
+    UNION { ?range sec:hasRangeEvent ?cap . ?cap sec:eventType sec:event-limit ; sec:eventVersion ?oneLimit }
+    FILTER(BOUND(?intervalRow) && NOT EXISTS {
+      ?range sec:hasRangeEvent ?otherCap . ?otherCap sec:eventType sec:event-limit ; sec:eventVersion ?otherLimit .
+      FILTER(?otherLimit != ?oneLimit)
+    })
   }
-  BIND(COALESCE(?lo, ?introduced) AS ?lower)
-  BIND(COALESCE(?hi, ?ended) AS ?upper)
-  BIND(IF(BOUND(?lo), ?loInc, ?introducedInclusive) AS ?lowerInclusive)
-  BIND(IF(BOUND(?hi), ?hiInc, ?endInclusive) AS ?upperInclusive)
+  BIND(IF(BOUND(?sourceEvent) && ?eventType = sec:event-limit, ?eventVersion,
+          COALESCE(?oneLimit, ?separateLimit)) AS ?limit)
 }
 ```
 
-The unit is one published range, with an additional row per explicitly listed version. Bounds use the range's own scheme and inclusion flags. The legacy introduced, fixed and last-affected events stay paired by range. A limit caps evaluation without asserting a fix. An unbound inclusion flag on an explicit bound remains unspecified. A consumer applies the ecosystem comparator or reads qualified matches from CQ-SEC-01. The identifier parameter also accepts an OSV identifier or exact alias.
+Canonical intervals and uniquely determined legacy endpoints supply the bounds. Repeated witnesses of the same endpoint and distinct limits appear on separate `?sourceEvent` rows alongside that interval. For ambiguous boundary facts, `?unpairedEvent` identifies each source boundary and range-scoped listed versions have their own rows. A missing boundary or limit stays unspecified. Recover exact Maven intervals using the source record and its version comparator as described in CQ-SEC-03. The identifier parameter also accepts an OSV identifier or exact alias.
 
 **Status:** ANSWER-TESTED
 

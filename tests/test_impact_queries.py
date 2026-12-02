@@ -19,14 +19,29 @@ OCI = Namespace("https://purl.org/packagegraph/ontology/oci#")
 PKG = Namespace("https://purl.org/packagegraph/ontology/core#")
 MVN = Namespace("https://purl.org/packagegraph/ontology/maven#")
 GA = "com.fasterxml.jackson.core:jackson-databind"
+SPRING_RANGE_QUERIES = (
+    ("CQ-MVN-02", {}),
+    (
+        "CQ-SEC-03",
+        {
+            "CVE-2024-5678": "CVE-2022-22965",
+            '"openssl"': '"org.springframework:spring-beans"',
+        },
+    ),
+)
 
 
-def answers(graph, cq, *columns, parameters=None):
+def query_rows(graph, cq, parameters=None):
     query = documented_query(cq)
     for old, new in (parameters or {}).items():
         query = query.replace(old, new)
+    return graph.query(query)
+
+
+def answers(graph, cq, *columns, parameters=None):
     return {
-        tuple(row.asdict().get(name) for name in columns) for row in graph.query(query)
+        tuple(row.asdict().get(name) for name in columns)
+        for row in query_rows(graph, cq, parameters)
     }
 
 
@@ -204,6 +219,127 @@ class ImpactQuestions(unittest.TestCase):
             },
         )
 
+    def test_pypa_intervals_and_collector_events_retain_their_own_evidence(self):
+        graph = Graph().parse(ROOT / "tests/competency-questions/pysec-2022-2.ttl")
+        [(vuln, raw_range)] = graph.subject_objects(SEC.hasAffectedRange)
+        # PyPA explicitly describes these three separate Django release lines.
+        intervals = [("2.2", "2.2.26"), ("3.2", "3.2.11"), ("4.0", "4.0.1")]
+        for lower, upper in intervals:
+            node = BNode()
+            graph.add((vuln, SEC.hasAffectedRange, node))
+            for predicate in (
+                SEC.affectsEcosystem,
+                SEC.affectsPackageName,
+                SEC.rangeType,
+            ):
+                graph.add((node, predicate, graph.value(raw_range, predicate)))
+            graph.add((node, RDF.type, SEC.AffectedRange))
+            graph.add((node, SEC.lowerBound, Literal(lower)))
+            graph.add((node, SEC.lowerBoundInclusive, Literal(True)))
+            graph.add((node, SEC.upperBound, Literal(upper)))
+            graph.add((node, SEC.upperBoundInclusive, Literal(False)))
+        parameters = {"CVE-2024-5678": "CVE-2021-45116", '"openssl"': '"django"'}
+        rows = list(query_rows(graph, "CQ-SEC-03", parameters))
+        self.assertEqual({row.rangeType for row in rows}, {SEC["range-ecosystem"]})
+        raw = [row for row in rows if row.range == raw_range]
+        self.assertEqual(
+            {row.unpairedEvent for row in raw},
+            set(graph.objects(raw_range, SEC.hasRangeEvent)),
+        )
+        self.assertCountEqual(
+            [(row.eventType, str(row.eventVersion)) for row in raw],
+            [(SEC["event-introduced"], lo) for lo, _ in intervals]
+            + [(SEC["event-fixed"], hi) for _, hi in intervals],
+        )
+        self.assertEqual(
+            {
+                (
+                    row.lower,
+                    row.lowerInclusive,
+                    row.upper,
+                    row.upperInclusive,
+                    row.limit,
+                )
+                for row in raw
+            },
+            {(None, None, None, None, None)},
+        )
+        canonical = [row for row in rows if row.range != raw_range]
+        self.assertCountEqual(
+            [
+                (
+                    row.lower,
+                    row.lowerInclusive,
+                    row.upper,
+                    row.upperInclusive,
+                    row.unpairedEvent,
+                )
+                for row in canonical
+            ],
+            [
+                (Literal(lo), Literal(True), Literal(hi), Literal(False), None)
+                for lo, hi in intervals
+            ],
+        )
+
+    def test_duplicate_boundary_witnesses_preserve_one_interval_and_listed_versions(
+        self,
+    ):
+        graph = Graph().parse(ROOT / "ecosystems/maven/maven.examples.ttl")
+        example = Namespace("https://purl.org/packagegraph/ontology/examples#")
+        interval = example["spring4shell-ecosystem-range"]
+        # Two distinct source events can carry the same version and type.
+        duplicate = BNode()
+        graph.add((interval, SEC.hasRangeEvent, duplicate))
+        graph.add((duplicate, RDF.type, SEC.RangeEvent))
+        graph.add((duplicate, SEC.eventType, SEC["event-introduced"]))
+        graph.add((duplicate, SEC.eventVersion, Literal("5.3.0")))
+        graph.add((interval, SEC.affectedVersionString, Literal("5.3.16")))
+        graph.add((interval, SEC.affectedVersionString, Literal("5.3.17")))
+        for cq, parameters in SPRING_RANGE_QUERIES:
+            with self.subTest(cq=cq):
+                self.assertEqual(
+                    answers(
+                        graph,
+                        cq,
+                        "lower",
+                        "upper",
+                        "sourceEvent",
+                        "unpairedEvent",
+                        "eventType",
+                        "eventVersion",
+                        "listedVersion",
+                        parameters=parameters,
+                    ),
+                    {
+                        (
+                            Literal("5.3.0"),
+                            Literal("5.3.18"),
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                        )
+                    }
+                    | {
+                        (
+                            None,
+                            None,
+                            event,
+                            None,
+                            SEC["event-introduced"],
+                            Literal("5.3.0"),
+                            None,
+                        )
+                        for event in (duplicate, example["spring4shell-introduced"])
+                    }
+                    | {
+                        (None, None, None, None, None, None, Literal(version))
+                        for version in ("5.3.16", "5.3.17")
+                    },
+                )
+
     def test_limits_and_listed_versions_do_not_gain_a_fix_or_an_inclusivity_flag(self):
         self.graph.add((EX.ghsaRange, SEC.limitEvent, Literal("2.19")))
         self.graph.add((EX.ghsaRange, SEC.lowerBound, Literal("2.18.0")))
@@ -220,6 +356,85 @@ class ImpactQuestions(unittest.TestCase):
             ),
             {(EX.ghsaRange, None, None, Literal("2.19"), Literal("2.18.8"))},
         )
+
+    def test_legacy_limit_is_independent_of_a_fix_and_multiple_limits_keep_their_events(
+        self,
+    ):
+        graph = Graph().parse(ROOT / "ecosystems/maven/maven.examples.ttl")
+        example = Namespace("https://purl.org/packagegraph/ontology/examples#")
+        interval = example["spring4shell-ecosystem-range"]
+        for cap, version in [(EX.cap1, "5.4"), (EX.cap2, "6.0")]:
+            graph.add((cap, RDF.type, SEC.RangeEvent))
+            graph.add((cap, SEC.eventType, SEC["event-limit"]))
+            graph.add((cap, SEC.eventVersion, Literal(version)))
+        graph.add((interval, SEC.hasRangeEvent, EX.cap1))
+        self.assertEqual(
+            answers(graph, "CQ-MVN-02", "upper", "upperInclusive", "limit"),
+            {(Literal("5.3.18"), Literal(False), Literal("5.4"))},
+        )
+        graph.add((interval, SEC.hasRangeEvent, EX.cap2))
+        for cq, parameters in SPRING_RANGE_QUERIES:
+            with self.subTest(cq=cq):
+                self.assertEqual(
+                    answers(
+                        graph,
+                        cq,
+                        "lower",
+                        "lowerInclusive",
+                        "upper",
+                        "upperInclusive",
+                        "limit",
+                        "sourceEvent",
+                        "unpairedEvent",
+                        "eventType",
+                        "eventVersion",
+                        parameters=parameters,
+                    ),
+                    {
+                        (
+                            Literal("5.3.0"),
+                            Literal(True),
+                            Literal("5.3.18"),
+                            Literal(False),
+                            None,
+                            None,
+                            None,
+                            None,
+                            None,
+                        )
+                    }
+                    | {
+                        (
+                            None,
+                            None,
+                            None,
+                            None,
+                            Literal(value),
+                            cap,
+                            None,
+                            SEC["event-limit"],
+                            Literal(value),
+                        )
+                        for cap, value in ((EX.cap1, "5.4"), (EX.cap2, "6.0"))
+                    },
+                )
+
+    def test_cap_on_a_multi_interval_range_remains_an_independent_fact(self):
+        graph = Graph().parse(ROOT / "tests/competency-questions/pysec-2022-2.ttl")
+        [range_node] = graph.objects(None, SEC.hasAffectedRange)
+        graph.add((range_node, SEC.limitEvent, Literal("5.0")))
+        rows = list(
+            query_rows(
+                graph,
+                "CQ-SEC-03",
+                {"CVE-2024-5678": "CVE-2021-45116", '"openssl"': '"django"'},
+            )
+        )
+        self.assertEqual(len(rows), 7)
+        self.assertEqual(
+            [row.limit for row in rows if row.unpairedEvent is None], [Literal("5.0")]
+        )
+        self.assertEqual({(row.lower, row.upper) for row in rows}, {(None, None)})
 
     def test_concrete_matches_require_a_comparator_observation(self):
         self.assertEqual(

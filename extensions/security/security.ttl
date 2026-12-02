@@ -166,7 +166,7 @@ sec:upperBoundInclusive a owl:DatatypeProperty ;
 
 sec:limitEvent a owl:DatatypeProperty ;
     rdfs:label "limit"@en ;
-    IAO:0000115 "OSV limit — an exclusive upper bound for the range's version evaluation, per OSV affected[].ranges[].events[].limit."@en ;
+    IAO:0000115 "A single OSV limit on evaluation of the whole affected range. When the source supplies different limits, preserve each as a RangeEvent of type event-limit. A candidate passes the limit check if it precedes any of those limits under the range's comparison rules."@en ;
     rdfs:comment "OSV limit upper bound"@en ;
     rdfs:domain sec:AffectedRange ;
     rdfs:isDefinedBy sec: ;
@@ -312,6 +312,7 @@ sec:normalizedPackageName a owl:DatatypeProperty ;
 sec:matchedRange a owl:ObjectProperty ;
     rdfs:label "matched affected range"@en ;
     IAO:0000115 "The affected interval or enumeration against which the positive observation was established. A supplied identity or versionless PURL must match the concrete package's identity, and a supplied distribution release must match its release."@en ;
+    rdfs:comment "When the boundary facts leave interval pairing undetermined, identify the interpreted interval or the independently enumerated affected versions on a separate source-linked range before recording a qualified match."@en ;
     rdfs:domain sec:RangeMatch ;
     rdfs:isDefinedBy sec: ;
     rdfs:range sec:AffectedRange .
@@ -446,8 +447,8 @@ sec:hasCWE a owl:ObjectProperty ;
 
 sec:hasRangeEvent a owl:ObjectProperty ;
     rdfs:label "has range event"@en ;
-    IAO:0000115 "Associates an affected range with version or commit markers indicating when a vulnerability was introduced, when it was fixed, or the last known affected version. Maps to OSV schema's affected[].ranges[].events[] array."@en ;
-    rdfs:comment "Links an affected range to a discrete event marking when the vulnerability was introduced, fixed, or last affected"@en ;
+    IAO:0000115 "Associates an affected range with one source event from OSV affected[].ranges[].events[]. Each link preserves the event's identity, type and version or commit. The links on one range form an unordered set."@en ;
+    rdfs:comment "Links a range to an introduction, fix, last affected version or limit."@en ;
     rdfs:domain sec:AffectedRange ;
     rdfs:isDefinedBy sec: ;
     rdfs:range sec:RangeEvent .
@@ -622,15 +623,16 @@ sec:PatchActivity a owl:Class ;
 
 sec:RangeEvent a owl:Class ;
     rdfs:label "Range Event"@en ;
-    IAO:0000115 "A version or commit marker indicating when a vulnerability was introduced into the codebase, when it was fixed, or the last known affected version. Maps to OSV schema's affected[].ranges[].events[] structure."@en ;
-    rdfs:comment "A discrete event in a vulnerability's affected version range (introduced, fixed, or last_affected)"@en ;
+    IAO:0000115 "A source version or commit marker for the introduction or fix of a vulnerability, its last known affected version, or a limit on evaluation of the range."@en ;
+    rdfs:comment "One event in OSV affected[].ranges[].events[]."@en ;
     rdfs:isDefinedBy sec: ;
     rdfs:subClassOf owl:Thing .
 
 sec:AffectedRange a owl:Class ;
     rdfs:label "Affected Range"@en ;
-    IAO:0000115 "A single-interval affected range for a vulnerability. Prefer one contiguous interval per AffectedRange (one introduced → one fixed/last_affected or one discrete enumerated set); multi-branch advisories must split into separate AffectedRange nodes rather than mixing parallel branches in one unordered event set. Explicit lowerBound/upperBound (+ inclusive flags), limit, and enumerated affectedVersionString are available alongside the discrete hasRangeEvent set for backward compatibility."@en ;
+    IAO:0000115 "A source assertion about affected versions of a package. A legacy OSV range can retain multiple unpaired boundary events. Each canonical interval has its own range node with its bounds and inclusion flags. Distinct events with the same type and version witness one boundary fact. Canonical bounds and corresponding source events on the same node must agree. Evaluation limits and enumerated affectedVersionString values record independent source facts."@en ;
     rdfs:comment "A source's version range for a package. Link the specific publishing record with prov:wasDerivedFrom and its issuer with prov:wasAttributedTo when known, so advisories attached to the same vulnerability retain their own range assertions."@en ;
+    rdfs:seeAlso <https://ossf.github.io/osv-schema/#evaluation> ;
     rdfs:isDefinedBy sec: ;
     rdfs:subClassOf owl:Thing .
 

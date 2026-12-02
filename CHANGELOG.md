@@ -19,6 +19,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Legacy OSV ranges can retain every source event on a single range. CQ-SEC-03 and CQ-MVN-02 return each unpaired boundary with its type and version when several intervals are possible. Duplicate witnesses of a boundary and multiple evaluation limits preserve a uniquely determined interval and their own event identities. Qualified matches can cite a source-linked interval or an enumeration of affected versions. [Published vulnerability version ranges](docs/competency-questions.md#cq-sec-03-vulnerability-version-range)
 - `pkg:dependencyRelation` covers dependencies across phases and scopes. `pkg:directlyDependsOn` projects declaration targets under that broad relation. `pkg:dependsOn` is reserved for operational requirements. Rebuild materialized entailments from preserved assertions when upgrading. Existing explicitly asserted operational requirements retain their meaning.
 
 ### Migration

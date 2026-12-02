@@ -41,7 +41,7 @@ sec:AffectedRangeShape a sh:NodeShape ;
             sh:path sec:upperBoundInclusive ],
         [ sh:datatype xsd:string ;
             sh:maxCount 1 ;
-            sh:message "A range can have at most one limit."@en ;
+            sh:message "A range has at most one scalar limit. Record each of several OSV limits on its own range event."@en ;
             sh:path sec:limitEvent ],
         [ sh:datatype xsd:string ;
             sh:message "Enumerated affected versions (zero or more)."@en ;
@@ -62,25 +62,63 @@ sec:AffectedRangeShape a sh:NodeShape ;
             sh:maxCount 1 ;
             sh:message "Version scheme must be at most one string."@en ;
             sh:path sec:versionScheme ] ;
-    sh:targetClass sec:AffectedRange .
+    sh:targetClass sec:AffectedRange ;
+    sh:or (
+        [ sh:property [ sh:path [ sh:alternativePath ( sec:lowerBound sec:lowerBoundInclusive
+                sec:upperBound sec:upperBoundInclusive ) ] ; sh:maxCount 0 ] ]
+        sec:AffectedRangeSingleIntervalShape
+    ) ;
+    sh:sparql [
+        sh:message "OSV permits either fixed or last_affected events within one range."@en ;
+        sh:select """
+            PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
+            SELECT $this WHERE {
+                $this sec:hasRangeEvent/sec:eventType sec:event-fixed, sec:event-last-affected .
+            }
+        """
+    ], [
+        sh:message "A scalar limit must agree with each limit event on the same range."@en ;
+        sh:select """
+            PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
+            SELECT DISTINCT $this WHERE {
+                $this sec:limitEvent ?limit ; sec:hasRangeEvent ?cap .
+                ?cap sec:eventType sec:event-limit ; sec:eventVersion ?value .
+                FILTER(?limit != ?value)
+            }
+        """
+    ] .
 
 sec:AffectedRangeSingleIntervalShape a sh:NodeShape ;
-    sh:sparql [ sh:message "An AffectedRange must not contain more than one introduced and more than one fixed/last_affected event (use separate AffectedRange nodes per branch)."@en ;
-            sh:select """
-                    PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
-                    SELECT $this WHERE {
-                        { $this sec:hasRangeEvent ?e1, ?e2 .
-                          ?e1 sec:eventType sec:event-introduced . ?e2 sec:eventType sec:event-introduced .
-                          FILTER(?e1 != ?e2) }
-                        UNION
-                        { $this sec:hasRangeEvent ?e1, ?e2 .
-                          ?e1 sec:eventType ?t1 . ?e2 sec:eventType ?t2 .
-                          FILTER(?t1 IN (sec:event-fixed, sec:event-last-affected, sec:event-limit))
-                          FILTER(?t2 IN (sec:event-fixed, sec:event-last-affected, sec:event-limit))
-                          FILTER(?e1 != ?e2) }
-                    }
-                """ ] ;
-    sh:targetClass sec:AffectedRange .
+    sh:sparql [
+        sh:message "A single interval requires one consistent lower endpoint and one consistent upper endpoint where supplied."@en ;
+        sh:select """
+            PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
+            SELECT DISTINCT $this WHERE {
+                $this sec:hasRangeEvent ?a, ?b .
+                ?a sec:eventType ?kind ; sec:eventVersion ?first .
+                ?b sec:eventType ?kind ; sec:eventVersion ?second .
+                FILTER(?kind != sec:event-limit && ?first != ?second)
+            }
+        """
+    ], [
+        sh:message "Canonical bounds and inclusion flags must agree with the corresponding source events on the same interval."@en ;
+        sh:select """
+            PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
+            SELECT DISTINCT $this WHERE {
+                $this sec:hasRangeEvent ?event .
+                ?event sec:eventType ?kind ; sec:eventVersion ?version .
+                OPTIONAL { $this sec:lowerBound ?lower }
+                OPTIONAL { $this sec:lowerBoundInclusive ?loInc }
+                OPTIONAL { $this sec:upperBound ?upper }
+                OPTIONAL { $this sec:upperBoundInclusive ?hiInc }
+                FILTER((?kind = sec:event-introduced &&
+                        ((BOUND(?lower) && ?lower != ?version) || (BOUND(?loInc) && !?loInc))) ||
+                       (?kind IN (sec:event-fixed, sec:event-last-affected) &&
+                        ((BOUND(?upper) && ?upper != ?version) ||
+                         (BOUND(?hiInc) && ?hiInc != (?kind = sec:event-last-affected)))))
+            }
+        """
+    ] .
 
 sec:CVEShape a sh:NodeShape ;
     sh:property [ sh:datatype xsd:string ;
@@ -125,7 +163,7 @@ sec:PatchActivityShape a sh:NodeShape ;
 sec:RangeEventShape a sh:NodeShape ;
     sh:property [ sh:in ( sec:event-introduced sec:event-fixed sec:event-last-affected sec:event-limit ) ;
             sh:maxCount 1 ;
-            sh:message "A range event must have exactly one event type: sec:event-introduced, sec:event-fixed, or sec:event-last-affected."@en ;
+            sh:message "A range event must identify an introduction, fix, last affected version or limit."@en ;
             sh:minCount 1 ;
             sh:path sec:eventType ],
         [ sh:datatype xsd:string ;
@@ -387,6 +425,20 @@ sec:AttributedAssessmentSubjectShape a sh:NodeShape ;
     ] .
 
 sec:MatchedRangeShape a sh:NodeShape ;
+    sh:node sec:AffectedRangeSingleIntervalShape ;
+    sh:sparql [
+        sh:message "A match needs a bound, a listed version or an event indicating affected versions. A limit only caps evaluation."@en ;
+        sh:select """
+            PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
+            SELECT $this WHERE {
+                FILTER NOT EXISTS { $this (sec:lowerBound|sec:upperBound|sec:affectedVersionString) ?version }
+                FILTER NOT EXISTS {
+                    $this sec:hasRangeEvent/sec:eventType ?kind .
+                    FILTER(?kind IN (sec:event-introduced, sec:event-fixed, sec:event-last-affected))
+                }
+            }
+        """
+    ] ;
     sh:property
         [ sh:path sec:affectsPackageName ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:maxCount 1 ],
         [ sh:path [ sh:inversePath sec:hasAffectedRange ] ; sh:class sec:Vulnerability ; sh:minCount 1 ; sh:maxCount 1 ;
@@ -405,7 +457,7 @@ sec:MatchedRangeShape a sh:NodeShape ;
         [ sh:property [ sh:path sec:affectsPackageName ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ],
                       [ sh:path sec:affectsEcosystem ; sh:class pkg:Ecosystem ; sh:minCount 1 ] ]
     ) ;
-    sh:message "A qualified match requires a package key and explicit inclusivity for each canonical bound. Legacy ranges may use their typed events."@en .
+    sh:message "A qualified match requires a package key and an interpretable interval or enumerated versions. Each canonical bound needs explicit inclusivity."@en .
 
 sec:MatchedPackageShape a sh:NodeShape ;
     sh:node sec:ClaimPackageVersionShape ;

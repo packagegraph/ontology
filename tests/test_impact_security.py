@@ -203,6 +203,95 @@ class SecurityImpactTests(unittest.TestCase):
         graph.add((EX.event, SEC.eventVersion, Literal("2")))
         self.check(graph)
 
+    def test_multi_interval_collector_range_validates_as_source_evidence(self):
+        graph = Graph().parse(ROOT / "tests/competency-questions/pysec-2022-2.ttl")
+        self.check(graph)
+        [raw_range] = graph.objects(None, SEC.hasAffectedRange)
+        graph.add((raw_range, SEC.limitEvent, Literal("5.0")))
+        self.check(graph)
+        for predicate in (SEC.lowerBound, SEC.upperBound):
+            with self.subTest(predicate=predicate):
+                graph.add((raw_range, predicate, Literal("3.2")))
+                self.check(graph, expected=False)
+                graph.remove((raw_range, predicate, None))
+
+    def test_qualified_match_requires_an_interpretable_range(self):
+        graph = data(
+            MATCH,
+            """
+            ex:r sec:hasRangeEvent
+                [ a sec:RangeEvent ; sec:eventType sec:event-introduced ; sec:eventVersion "0" ],
+                [ a sec:RangeEvent ; sec:eventType sec:event-fixed ; sec:eventVersion "2" ],
+                [ a sec:RangeEvent ; sec:eventType sec:event-introduced ; sec:eventVersion "3" ] .
+        """,
+        )
+        graph.remove((EX.r, SEC.affectedVersionString, None))
+        self.assertIn(SEC.matchedRange, self.check(graph, expected=False))
+        graph.remove((EX.r, SEC.hasRangeEvent, None))
+        graph.add((EX.r, SEC.limitEvent, Literal("2")))
+        self.assertIn(SEC.matchedRange, self.check(graph, expected=False))
+
+    def test_canonical_endpoints_and_inclusivity_must_agree_with_typed_events(self):
+        graph = data("""
+            ex:r a sec:AffectedRange ; sec:rangeType sec:range-ecosystem ;
+                sec:lowerBound "1" ; sec:lowerBoundInclusive true ;
+                sec:upperBound "2" ; sec:upperBoundInclusive false ; sec:limitEvent "3" ;
+                sec:hasRangeEvent
+                    [ a sec:RangeEvent ; sec:eventType sec:event-introduced ; sec:eventVersion "1" ],
+                    ex:fix, ex:cap .
+            ex:fix a sec:RangeEvent ; sec:eventType sec:event-fixed ; sec:eventVersion "2" .
+            ex:cap a sec:RangeEvent ; sec:eventType sec:event-limit ; sec:eventVersion "3" .
+        """)
+        self.check(graph)
+        for predicate, conflict in (
+            (SEC.lowerBound, "0"),
+            (SEC.lowerBoundInclusive, False),
+            (SEC.upperBound, "3"),
+            (SEC.upperBoundInclusive, True),
+            (SEC.limitEvent, "4"),
+        ):
+            with self.subTest(predicate=predicate):
+                original = graph.value(EX.r, predicate)
+                graph.set((EX.r, predicate, Literal(conflict)))
+                self.check(graph, expected=False)
+                graph.set((EX.r, predicate, original))
+        graph.set((EX.fix, SEC.eventType, SEC["event-last-affected"]))
+        self.check(graph, expected=False)
+        graph.set((EX.r, SEC.upperBoundInclusive, Literal(True)))
+        self.check(graph)
+
+    def test_single_interval_match_accepts_repeated_evidence_and_independent_caps(self):
+        graph = data(
+            MATCH,
+            """
+            ex:r sec:lowerBound "1" ; sec:lowerBoundInclusive true ;
+                sec:upperBound "2" ; sec:upperBoundInclusive false ;
+                sec:hasRangeEvent
+                    [ a sec:RangeEvent ; sec:eventType sec:event-introduced ; sec:eventVersion "1" ],
+                    [ a sec:RangeEvent ; sec:eventType sec:event-introduced ; sec:eventVersion "1" ],
+                    [ a sec:RangeEvent ; sec:eventType sec:event-fixed ; sec:eventVersion "2" ],
+                    [ a sec:RangeEvent ; sec:eventType sec:event-limit ; sec:eventVersion "3" ],
+                    [ a sec:RangeEvent ; sec:eventType sec:event-limit ; sec:eventVersion "4" ] .
+        """,
+        )
+        graph.remove((EX.r, SEC.affectedVersionString, None))
+        self.check(graph)
+        graph.add((EX.r, SEC.limitEvent, Literal("3")))
+        self.check(graph, expected=False)
+
+    def test_osv_allows_multiple_limits_and_forbids_mixed_fixed_and_last_affected(self):
+        graph = data("""
+            ex:r a sec:AffectedRange ; sec:rangeType sec:range-git ; sec:hasRangeEvent
+                [ a sec:RangeEvent ; sec:eventType sec:event-introduced ; sec:eventVersion "0" ],
+                ex:one, ex:two .
+            ex:one a sec:RangeEvent ; sec:eventType sec:event-limit ; sec:eventVersion "one" .
+            ex:two a sec:RangeEvent ; sec:eventType sec:event-limit ; sec:eventVersion "two" .
+        """)
+        self.check(graph)
+        graph.set((EX.one, SEC.eventType, SEC["event-fixed"]))
+        graph.set((EX.two, SEC.eventType, SEC["event-last-affected"]))
+        self.check(graph, expected=False)
+
     def test_active_range_requires_identity_or_purl_or_ecosystem_and_name(self):
         graph = data(MATCH)
         graph.remove((EX.r, SEC.affectsIdentity, None))
