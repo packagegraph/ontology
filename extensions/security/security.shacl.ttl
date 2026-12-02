@@ -73,8 +73,8 @@ sec:AffectedRangeSingleIntervalShape a sh:NodeShape ;
                         UNION
                         { $this sec:hasRangeEvent ?e1, ?e2 .
                           ?e1 sec:eventType ?t1 . ?e2 sec:eventType ?t2 .
-                          FILTER(?t1 IN (sec:event-fixed, sec:event-last-affected))
-                          FILTER(?t2 IN (sec:event-fixed, sec:event-last-affected))
+                          FILTER(?t1 IN (sec:event-fixed, sec:event-last-affected, sec:event-limit))
+                          FILTER(?t2 IN (sec:event-fixed, sec:event-last-affected, sec:event-limit))
                           FILTER(?e1 != ?e2) }
                     }
                 """ ] ;
@@ -230,7 +230,7 @@ sec:VulnerabilityAssessmentJustificationShape a sh:NodeShape ;
     sh:targetClass sec:VulnerabilityAssessment .
 
 sec:AffectedRangeNonEmptyShape a sh:NodeShape ;
-    sh:sparql [ sh:message "An AffectedRange must carry at least one interval signal (rangeEvent, bounds, or affectedVersionString)."@en ;
+    sh:sparql [ sh:message "An AffectedRange must carry at least one interval signal (rangeEvent, bounds, affectedVersionString, or limit)."@en ;
             sh:select """
                     PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
                     SELECT $this WHERE {
@@ -238,6 +238,7 @@ sec:AffectedRangeNonEmptyShape a sh:NodeShape ;
                         FILTER NOT EXISTS { $this sec:lowerBound ?lb }
                         FILTER NOT EXISTS { $this sec:upperBound ?ub }
                         FILTER NOT EXISTS { $this sec:affectedVersionString ?av }
+                        FILTER NOT EXISTS { $this sec:limitEvent ?lim }
                     }
                 """ ] ;
     sh:targetClass sec:AffectedRange .

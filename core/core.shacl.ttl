@@ -441,13 +441,15 @@ pkg:VersionConstraintShape a sh:NodeShape ;
     sh:targetClass pkg:VersionConstraint .
 
 pkg:VersionConstraintNonEmptyShape a sh:NodeShape ;
-    sh:sparql [ sh:message "A VersionConstraint must carry at least one signal (operator/value pair, constraintExpression, or additionalConstraint)."@en ;
+    sh:sparql [ sh:message "A VersionConstraint must carry at least one signal and every operator must have a value (or use constraintExpression)."@en ;
             sh:select """
                     PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
                     SELECT $this WHERE {
-                        FILTER NOT EXISTS { $this pkg:versionConstraintOperator ?op }
+                      { FILTER NOT EXISTS { $this pkg:versionConstraintOperator ?op }
                         FILTER NOT EXISTS { $this pkg:constraintExpression ?e }
-                        FILTER NOT EXISTS { $this pkg:additionalConstraint ?a }
+                        FILTER NOT EXISTS { $this pkg:additionalConstraint ?a } }
+                      UNION
+                      { $this pkg:versionConstraintOperator ?op . FILTER NOT EXISTS { $this pkg:versionConstraintValue ?v } }
                     }
                 """ ] ;
     sh:targetClass pkg:VersionConstraint .

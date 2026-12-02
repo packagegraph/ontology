@@ -693,7 +693,7 @@ WHERE {
                  prov:endedAtTime ?patchDate .
   ?patchedVersion sec:patchProducedVersion ?patchActivity ;
                   pkg:versionString ?patchedVerStr .
-  ?unpatchedVersion sec:patchedFrom ?patchedVersion ;
+  ?patchedVersion sec:patchedFrom ?unpatchedVersion ;
                     pkg:versionString ?unpatchedVerStr .
 }
 ```
@@ -1371,8 +1371,9 @@ LIMIT 50
 
 - Reaches the project through the shared repository URL rather than a direct
   edge. `pkg:hasUpstreamProject` is deprecated and emitted by no producer;
-  `projectRepository` is inverse-functional, so the repository determines the
-  project uniquely.
+  `projectRepository` is not declared inverse-functional (removed for
+  monorepo safety: multiple UpstreamProjects may share one repository).
+  Use PackageCorrespondence for evidence-qualified upstream correspondence.
 - `upstreamRepository` is asserted on the version-independent
   `pkg:PackageIdentity`, which carries no `partOfRelease` — release membership
   is version-specific. Hence the hop through `isVersionOf` to a versioned
