@@ -370,18 +370,19 @@ def test_has_upstream_project_is_deprecated():
 
 
 def test_project_repository_is_inverse_functional():
-    """One repository determines one UpstreamProject.
+    """projectRepository is NOT inverse-functional: monorepo safety.
 
-    Retiring hasUpstreamProject is only sound if the repository join picks out
-    a single project. UpstreamProject hubs are keyed by canonical repository
-    URL, so projectRepository is inverse-functional by construction; stating it
-    makes the derivation well-defined instead of merely true-in-practice.
+    Formerly IFP (one repo => one project) but that collapses distinct
+    packages in monorepos (e.g. spring-framework modules, or any repo
+    hosting multiple PackageIdentity nodes). The Phase 3 fix removes the
+    IFP so two UpstreamProjects can share a repository without being
+    inferred identical; use PackageCorrespondence for qualified claims.
     """
     g = Graph()
     g.parse("core/core.ttl", format="turtle")
 
-    assert (PKG.projectRepository, RDF.type, OWL.InverseFunctionalProperty) in g, (
-        "FAIL: projectRepository is not declared owl:InverseFunctionalProperty"
+    assert (PKG.projectRepository, RDF.type, OWL.InverseFunctionalProperty) not in g, (
+        "FAIL: projectRepository must NOT be owl:InverseFunctionalProperty (monorepo safety)"
     )
 
     g.add((EX.hubA, RDF.type, PKG.UpstreamProject))
@@ -391,10 +392,10 @@ def test_project_repository_is_inverse_functional():
 
     expand_checked(g)
 
-    assert (EX.hubA, OWL.sameAs, EX.hubB) in g, (
-        "FAIL: two hubs on one repository were not inferred identical"
+    assert (EX.hubA, OWL.sameAs, EX.hubB) not in g, (
+        "FAIL: two hubs sharing a repo must NOT be inferred sameAs (monorepo)"
     )
-    print("PASS: projectRepository is inverse-functional (repo determines project)")
+    print("PASS: projectRepository is NOT inverse-functional (monorepo-safe)")
 
 
 def test_cross_module_ontology_coherence():

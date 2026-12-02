@@ -700,11 +700,10 @@ dcterms:title a owl:AnnotationProperty ;
     rdfs:range :PackageEntity ;
     rdfs:subPropertyOf :dependsOn .
 
-:projectRepository a owl:ObjectProperty,
-        owl:InverseFunctionalProperty ;
+:projectRepository a owl:ObjectProperty ;
     rdfs:label "project repository"@en ;
     IAO:0000115 "Links an upstream project to its primary source code repository. Makes UpstreamProject the central hub for cross-ecosystem identity - connect all ecosystem packages to the project, then to the shared repository."@en ;
-    rdfs:comment "Links an upstream project to its VCS repository. Inverse-functional: a repository determines at most one UpstreamProject, because hubs are keyed by canonical repository URL. This is what lets consumers reach the project from any entity carrying :upstreamRepository, without a direct edge."@en ;
+    rdfs:comment "Links an upstream project to its VCS repository. Formerly inverse-functional; relaxed for monorepos where multiple UpstreamProjects can share one repository. Hub identity is now repository-keyed aggregation, not logical project identity — use PackageCorrespondence for version-aware claims."@en ;
     rdfs:domain :UpstreamProject ;
     rdfs:isDefinedBy : ;
     rdfs:range <https://purl.org/packagegraph/ontology/vcs#Repository> .
@@ -1673,6 +1672,181 @@ xsd:date a rdfs:Datatype .
             owl:onProperty :packageName ],
         :PackageEntity .
 
+
+:embedsPackage a owl:ObjectProperty ;
+    rdfs:label "embeds package"@en ;
+    IAO:0000115 "Package-embeds-package containment: a concrete Package embeds/bundles another PackageEntity (shaded/relocated JAR, uber-jar, vendored source tree, static-linked library)."@en ;
+    rdfs:comment "A package embeds another package (shaded, uber-jar, vendored, static-link)"@en ;
+    rdfs:domain :Package ;
+    rdfs:isDefinedBy : ;
+    rdfs:range :PackageEntity .
+
+:embeddedAs a owl:DatatypeProperty ;
+    rdfs:label "embedded as"@en ;
+    IAO:0000115 "How the embedded package is contained: shaded, relocated, uber-jar, vendored, static-link."@en ;
+    rdfs:comment "Embedding kind"@en ;
+    rdfs:domain :Package ;
+    rdfs:isDefinedBy : ;
+    rdfs:range xsd:string .
+
+:embeddedPath a owl:DatatypeProperty ;
+    rdfs:label "embedded path"@en ;
+    IAO:0000115 "Archive or filesystem path of the embedded artifact (e.g. BOOT-INF/lib/jackson-databind-2.15.3.jar)."@en ;
+    rdfs:comment "Path of the embedded artifact inside its container"@en ;
+    rdfs:domain :Package ;
+    rdfs:isDefinedBy : ;
+    rdfs:range xsd:string .
+
+:materializesPackage a owl:ObjectProperty ;
+    rdfs:label "materializes package"@en ;
+    IAO:0000115 "An InstalledFile materializes a concrete PackageEntity."@en ;
+    rdfs:comment "Installed file materializes a package"@en ;
+    rdfs:domain :InstalledFile ;
+    rdfs:isDefinedBy : ;
+    rdfs:range :PackageEntity .
+
+:fileSubpath a owl:DatatypeProperty ;
+    rdfs:label "file subpath"@en ;
+    IAO:0000115 "Archive-member subpath for nested artifacts."@en ;
+    rdfs:comment "Archive-member subpath"@en ;
+    rdfs:domain :InstalledFile ;
+    rdfs:isDefinedBy : ;
+    rdfs:range xsd:string .
+
+:hasChecksumOnFile a owl:ObjectProperty ;
+    rdfs:label "has checksum on file"@en ;
+    IAO:0000115 "Checksum attached to an InstalledFile."@en ;
+    rdfs:comment "Checksum of an installed file"@en ;
+    rdfs:domain :InstalledFile ;
+    rdfs:isDefinedBy : ;
+    rdfs:range :Checksum .
+
+:DependencyResolution a owl:Class ;
+    rdfs:label "dependency resolution"@en ;
+    IAO:0000115 "Root-scoped resolved dependency graph: the effective classpath/lockfile/solver output after mediation, BOM import/override, scope propagation, and exclusions. Distinct from declared hasDependency."@en ;
+    rdfs:comment "Resolved graph for a root package in a specific resolver/platform/snapshot context"@en ;
+    rdfs:isDefinedBy : ;
+    rdfs:subClassOf owl:Thing .
+
+:resolvedForRoot a owl:ObjectProperty ;
+    rdfs:label "resolved for root"@en ;
+    IAO:0000115 "Root Package this resolution was computed for."@en ;
+    rdfs:comment "Root of this resolved graph"@en ;
+    rdfs:domain :DependencyResolution ;
+    rdfs:isDefinedBy : ;
+    rdfs:range :Package .
+
+:resolvedByMethod a owl:DatatypeProperty ;
+    rdfs:label "resolved by method"@en ;
+    IAO:0000115 "Resolver/method identifier, versioned."@en ;
+    rdfs:comment "Resolver/method for this resolution"@en ;
+    rdfs:domain :DependencyResolution ;
+    rdfs:isDefinedBy : ;
+    rdfs:range xsd:string .
+
+:resolvedAgainstSnapshot a owl:ObjectProperty ;
+    rdfs:label "resolved against snapshot"@en ;
+    IAO:0000115 "Snapshot this resolution was computed against."@en ;
+    rdfs:comment "Snapshot for this resolution"@en ;
+    rdfs:domain :DependencyResolution ;
+    rdfs:isDefinedBy : ;
+    rdfs:range :DataSnapshot .
+
+:resolvedPlatform a owl:DatatypeProperty ;
+    rdfs:label "resolved platform"@en ;
+    IAO:0000115 "Target platform for this resolution."@en ;
+    rdfs:comment "Target platform"@en ;
+    rdfs:domain :DependencyResolution ;
+    rdfs:isDefinedBy : ;
+    rdfs:range xsd:string .
+
+:hasResolvedEdge a owl:ObjectProperty ;
+    rdfs:label "has resolved edge"@en ;
+    IAO:0000115 "One concrete Package → Package edge in the resolved graph."@en ;
+    rdfs:comment "Edge in the resolved graph"@en ;
+    rdfs:domain :DependencyResolution ;
+    rdfs:isDefinedBy : ;
+    rdfs:range :ResolvedDependency .
+
+:ResolvedDependency a owl:Class ;
+    rdfs:label "resolved dependency"@en ;
+    IAO:0000115 "A single concrete edge in a DependencyResolution: from Package to Package with effective scope and mediation provenance."@en ;
+    rdfs:comment "Concrete resolved edge Package → Package"@en ;
+    rdfs:isDefinedBy : ;
+    rdfs:subClassOf owl:Thing .
+
+:resolvedFrom a owl:ObjectProperty ;
+    rdfs:label "resolved from"@en ;
+    IAO:0000115 "Source package of this resolved edge."@en ;
+    rdfs:comment "Source of resolved edge"@en ;
+    rdfs:domain :ResolvedDependency ;
+    rdfs:isDefinedBy : ;
+    rdfs:range :Package .
+
+:resolvedTo a owl:ObjectProperty ;
+    rdfs:label "resolved to"@en ;
+    IAO:0000115 "Target concrete package of this resolved edge."@en ;
+    rdfs:comment "Target of resolved edge"@en ;
+    rdfs:domain :ResolvedDependency ;
+    rdfs:isDefinedBy : ;
+    rdfs:range :Package .
+
+:effectiveScope a owl:DatatypeProperty ;
+    rdfs:label "effective scope"@en ;
+    IAO:0000115 "Effective scope after propagation."@en ;
+    rdfs:comment "Effective scope of resolved edge"@en ;
+    rdfs:domain :ResolvedDependency ;
+    rdfs:isDefinedBy : ;
+    rdfs:range xsd:string .
+
+:mediationReason a owl:DatatypeProperty ;
+    rdfs:label "mediation reason"@en ;
+    IAO:0000115 "Why this version won."@en ;
+    rdfs:comment "Mediation reason"@en ;
+    rdfs:domain :ResolvedDependency ;
+    rdfs:isDefinedBy : ;
+    rdfs:range xsd:string .
+
+
+:PackageCorrespondence a owl:Class ;
+    rdfs:label "package correspondence"@en ;
+    IAO:0000115 "Evidence-qualified, version-aware packaging/correspondence relation across BinaryPackage↔SourcePackage boundaries (e.g. Maven RPM ↔ upstream Maven version). Carries claimKind/evidence/assessedAt/method; does not assert owl:sameAs or dependency entailment."@en ;
+    rdfs:comment "Version-aware packaging correspondence with evidence qualification"@en ;
+    rdfs:isDefinedBy : ;
+    rdfs:subClassOf owl:Thing .
+
+:packagesUpstream a owl:ObjectProperty ;
+    rdfs:label "packages upstream"@en ;
+    IAO:0000115 "Links a concrete Package to a correspondence claim about its upstream packaging."@en ;
+    rdfs:comment "Package to its upstream correspondence claim"@en ;
+    rdfs:domain :Package ;
+    rdfs:isDefinedBy : ;
+    rdfs:range :PackageCorrespondence .
+
+:correspondenceTarget a owl:ObjectProperty ;
+    rdfs:label "correspondence target"@en ;
+    IAO:0000115 "Upstream PackageIdentity/PURL targeted by this correspondence."@en ;
+    rdfs:comment "Target of correspondence"@en ;
+    rdfs:domain :PackageCorrespondence ;
+    rdfs:isDefinedBy : ;
+    rdfs:range :PackageIdentity .
+
+:claimKind a owl:DatatypeProperty ;
+    rdfs:label "claim kind"@en ;
+    IAO:0000115 "Kind of claim: provides, bundles, rebuildOfCandidate, analogousRole, etc."@en ;
+    rdfs:comment "Kind of correspondence claim"@en ;
+    rdfs:domain :PackageCorrespondence ;
+    rdfs:isDefinedBy : ;
+    rdfs:range xsd:string .
+
+:correspondenceEvidence a owl:DatatypeProperty ;
+    rdfs:label "correspondence evidence"@en ;
+    IAO:0000115 "Evidence string/URI supporting this correspondence (e.g. mvn(...) Provides token, spec %changelog, etc.)."@en ;
+    rdfs:comment "Evidence for correspondence"@en ;
+    rdfs:domain :PackageCorrespondence ;
+    rdfs:isDefinedBy : ;
+    rdfs:range xsd:string .
+
 : a owl:Ontology ;
     rdfs:label "Package Management Core Ontology"@en ;
     dcterms:abstract "PackageGraph Core defines the foundational classes and properties for representing software packages across Linux distributions and other package ecosystems. It models binary and source packages, versioned dependencies with constraints, maintainers, architectures, and distribution releases as a connected RDF graph. The ontology serves as the shared schema that distribution-specific extensions (Debian, RPM, Arch, etc.) specialize, enabling cross-distribution queries over a unified SPARQL endpoint." ;
@@ -1708,7 +1882,7 @@ xsd:date a rdfs:Datatype .
     owl:members ( :Person :Package :Distribution :Repository ) .
 
 [] a owl:AllDisjointClasses ;
-    owl:members ( :Dependency :Package :PackageRelationship :Version ) .
+    owl:members ( :Dependency :Package :PackageRelationship :Version :DependencyResolution :ResolvedDependency ) .
 
 [] a owl:AllDisjointClasses ;
     owl:members ( :Package :Distribution :Repository :License :Architecture :Capability ) .

@@ -62,6 +62,18 @@ pkg:CapabilityShape a sh:NodeShape ;
             sh:path pkg:capabilityName ] ;
     sh:targetClass pkg:Capability .
 
+pkg:CapabilityVersionShape a sh:NodeShape ;
+    sh:property [ sh:datatype xsd:string ; sh:maxCount 1 ; sh:message "capabilityNamespace at most one."@en ; sh:path pkg:capabilityNamespace ],
+        [ sh:datatype xsd:string ; sh:maxCount 1 ; sh:message "capabilityVersion at most one."@en ; sh:path pkg:capabilityVersion ],
+        [ sh:datatype xsd:anyURI ; sh:maxCount 1 ; sh:message "capabilityPurl at most one PURL."@en ; sh:path pkg:capabilityPurl ] ;
+    sh:targetClass pkg:Capability .
+
+pkg:PackageCorrespondenceShape a sh:NodeShape ;
+    sh:property [ sh:class pkg:PackageIdentity ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A correspondence must have exactly one target PackageIdentity."@en ; sh:path pkg:correspondenceTarget ],
+        [ sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A correspondence must have exactly one claimKind."@en ; sh:path pkg:claimKind ],
+        [ sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A correspondence must have exactly one assessedAt timestamp."@en ; sh:path pkg:assessedAt ] ;
+    sh:targetClass pkg:PackageCorrespondence .
+
 pkg:ChecksumShape a sh:NodeShape ;
     sh:property [ sh:datatype xsd:string ;
             sh:maxCount 1 ;
@@ -664,3 +676,22 @@ pkg:RebuildOfForkContradictionShape a sh:NodeShape ;
                         FILTER ( ?method IN ( pkg:match-fork-detected, pkg:match-repackage-detected ) )
                     }
                 """ ] .
+
+pkg:DependencyResolutionShape a sh:NodeShape ;
+    sh:property [ sh:path pkg:resolvedForRoot ; sh:class pkg:Package ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A resolution must have exactly one root Package."@en ],
+        [ sh:path pkg:resolvedByMethod ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A resolution must have exactly one method."@en ],
+        [ sh:path pkg:resolvedAgainstSnapshot ; sh:class pkg:DataSnapshot ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A resolution must pin exactly one snapshot."@en ],
+        [ sh:class pkg:ResolvedDependency ; sh:message "Each hasResolvedEdge must be a ResolvedDependency."@en ; sh:path pkg:hasResolvedEdge ] ;
+    sh:targetClass pkg:DependencyResolution .
+
+pkg:ResolvedDependencyShape a sh:NodeShape ;
+    sh:property [ sh:path pkg:resolvedFrom ; sh:class pkg:Package ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A resolved edge must have exactly one source Package."@en ],
+        [ sh:path pkg:resolvedTo ; sh:class pkg:Package ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A resolved edge must have exactly one target Package."@en ] ;
+    sh:targetClass pkg:ResolvedDependency .
+
+pkg:InstalledFileBridgeShape a sh:NodeShape ;
+    sh:property [ sh:datatype xsd:string ; sh:maxCount 1 ; sh:message "installedFilePath must be at most one."@en ; sh:path pkg:installedFilePath ],
+        [ sh:datatype xsd:string ; sh:maxCount 1 ; sh:message "fileSubpath must be at most one."@en ; sh:path pkg:fileSubpath ],
+        [ sh:class pkg:PackageEntity ; sh:message "materializesPackage must be a PackageEntity when present."@en ; sh:path pkg:materializesPackage ],
+        [ sh:class pkg:Checksum ; sh:message "hasChecksumOnFile must be a Checksum."@en ; sh:path pkg:hasChecksumOnFile ] ;
+    sh:targetClass pkg:InstalledFile .

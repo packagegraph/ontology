@@ -1,3 +1,4 @@
+@prefix pkg: <https://purl.org/packagegraph/ontology/core#> .
 @prefix maven: <https://purl.org/packagegraph/ontology/maven#> .
 @prefix sh: <http://www.w3.org/ns/shacl#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
@@ -28,3 +29,13 @@ maven:DependencyExclusionShape a sh:NodeShape ;
             sh:path maven:excludedArtifactId ] ;
     sh:targetClass maven:DependencyExclusion .
 
+
+maven:POMShape a sh:NodeShape ;
+    sh:property [ sh:class maven:Profile ; sh:message "hasProfile must be a Profile."@en ; sh:path maven:hasProfile ],
+        [ sh:class pkg:PackageEntity ; sh:message "hasParent must be a PackageEntity."@en ; sh:path maven:hasParent ],
+        [ sh:class pkg:PackageEntity ; sh:message "importsBom must be a PackageEntity."@en ; sh:path maven:importsBom ] ;
+    sh:targetClass maven:POM .
+
+maven:ProfileShape a sh:NodeShape ;
+    sh:property [ sh:datatype xsd:string ; sh:maxCount 1 ; sh:message "profileId must be at most one."@en ; sh:path maven:profileId ] ;
+    sh:targetClass maven:Profile .
