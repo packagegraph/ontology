@@ -23,6 +23,7 @@
     <uri name="https://purl.org/packagegraph/ontology/homebrew#" uri="ecosystems/homebrew/homebrew.ttl"/>
     <uri name="https://purl.org/packagegraph/ontology/chocolatey#" uri="ecosystems/chocolatey/chocolatey.ttl"/>
     <uri name="https://purl.org/packagegraph/ontology/flatpak#" uri="ecosystems/flatpak/flatpak.ttl"/>
+    <uri name="https://purl.org/packagegraph/ontology/oci#" uri="ecosystems/oci/oci.ttl"/>
     <uri name="https://purl.org/packagegraph/ontology/snap#" uri="ecosystems/snap/snap.ttl"/>
 
     <!-- Ecosystems: Language-level -->

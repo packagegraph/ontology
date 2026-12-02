@@ -1,0 +1,50 @@
+@prefix oci: <https://purl.org/packagegraph/ontology/oci#> .
+@prefix pkg: <https://purl.org/packagegraph/ontology/core#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Multi-arch index -> manifest -> layers, base image FROM, inventory
+_:idx a oci:ImageIndex ;
+    rdfs:label "example image index" ;
+    oci:hasManifest _:manifestA .
+
+_:manifestA a oci:ImageManifest ;
+    rdfs:label "ubi-minimal derived app image" ;
+    oci:imageDigest "sha256:aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999" ;
+    oci:platformOs "linux" ;
+    oci:platformArch "amd64" ;
+    oci:ociPurl "pkg:oci/example/app@sha256:aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999"^^xsd:anyURI ;
+    oci:hasLayer _:layer0, _:layer1 ;
+    oci:derivedFromImage _:baseManifest ;
+    oci:installedPackage _:rpmPkg ;
+    oci:containsFile _:appJar .
+
+_:baseManifest a oci:ImageManifest ;
+    rdfs:label "ubi9/ubi-minimal base" ;
+    oci:imageDigest "sha256:base0000000000000000000000000000000000000000000000000000000000000000" .
+
+_:layer0 a oci:ImageLayer ;
+    oci:layerIndex 0 ;
+    oci:diffId "sha256:layer0diff" ;
+    oci:compressedDigest "sha256:layer0blob" ;
+    oci:layerMediaType "application/vnd.oci.image.layer.v1.tar+gzip" .
+
+_:layer1 a oci:ImageLayer ;
+    oci:layerIndex 1 ;
+    oci:diffId "sha256:layer1diff" ;
+    oci:compressedDigest "sha256:layer1blob" ;
+    oci:parentLayer _:layer0 ;
+    oci:whiteoutFor ".wh.old-lib.so" .
+
+_:rpmPkg a pkg:Package ;
+    pkg:packageName "example-lib" .
+
+_:appJar a pkg:InstalledFile ;
+    pkg:installedFilePath "/app/lib/example-1.0.jar" ;
+    pkg:materializesPackage _:rpmPkg .
+
+_:untrackedJar a pkg:InstalledFile ;
+    pkg:installedFilePath "/app/app.jar!/BOOT-INF/lib/jackson-databind-2.15.3.jar" ;
+    pkg:fileSubpath "BOOT-INF/lib/jackson-databind-2.15.3.jar" .
+
+_:manifestA oci:containsFile _:untrackedJar .

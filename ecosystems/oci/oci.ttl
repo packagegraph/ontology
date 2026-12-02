@@ -1,0 +1,172 @@
+@prefix IAO: <http://purl.obolibrary.org/obo/IAO_> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix oci: <https://purl.org/packagegraph/ontology/oci#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix pkg: <https://purl.org/packagegraph/ontology/core#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+oci:ImageIndex a owl:Class ;
+    rdfs:label "OCI image index"@en ;
+    IAO:0000115 "Multi-arch OCI Image Index (manifest list) grouping platform-specific ImageManifests by digest and platform descriptor."@en ;
+    rdfs:comment "Multi-arch image index (manifest list)"@en ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:subClassOf owl:Thing .
+
+oci:ImageManifest a owl:Class ;
+    rdfs:label "OCI image manifest"@en ;
+    IAO:0000115 "Single-platform OCI Image Manifest with digest, mediaType, config, and ordered layer descriptors; addressable via pkg:oci PURL."@en ;
+    rdfs:comment "Single-platform image manifest"@en ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:subClassOf owl:Thing .
+
+oci:ImageLayer a owl:Class ;
+    rdfs:label "OCI image layer"@en ;
+    IAO:0000115 "Content-addressed filesystem layer (diffId + compressed digest, mediaType, size, layerIndex) composing an ImageManifest."@en ;
+    rdfs:comment "Content-addressed image layer"@en ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:subClassOf owl:Thing .
+
+oci:imageDigest a owl:DatatypeProperty ;
+    rdfs:label "image digest"@en ;
+    IAO:0000115 "Content digest of the image manifest (sha256:...)."@en ;
+    rdfs:comment "SHA256 digest of the image manifest"@en ;
+    rdfs:domain oci:ImageManifest ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:string .
+
+oci:platformOs a owl:DatatypeProperty ;
+    rdfs:label "platform OS"@en ;
+    IAO:0000115 "OS for this manifest/layer (e.g. linux, windows)."@en ;
+    rdfs:comment "Platform OS"@en ;
+    rdfs:domain oci:ImageManifest ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:string .
+
+oci:platformArch a owl:DatatypeProperty ;
+    rdfs:label "platform architecture"@en ;
+    IAO:0000115 "Architecture for this manifest (e.g. amd64, arm64)."@en ;
+    rdfs:comment "Platform architecture"@en ;
+    rdfs:domain oci:ImageManifest ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:string .
+
+oci:parentLayer a owl:ObjectProperty ;
+    rdfs:label "parent layer"@en ;
+    IAO:0000115 "Predecessor layer in the ordered stack."@en ;
+    rdfs:comment "Parent layer in stack"@en ;
+    rdfs:domain oci:ImageLayer ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range oci:ImageLayer .
+
+oci:layerIndex a owl:DatatypeProperty ;
+    rdfs:label "layer index"@en ;
+    IAO:0000115 "Zero-based order index of the layer in its manifest."@en ;
+    rdfs:comment "Layer order index"@en ;
+    rdfs:domain oci:ImageLayer ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:integer .
+
+oci:diffId a owl:DatatypeProperty ;
+    rdfs:label "diff ID"@en ;
+    IAO:0000115 "Uncompressed layer diffId (sha256:...). Distinguish from compressed digest."@en ;
+    rdfs:comment "Uncompressed diffId"@en ;
+    rdfs:domain oci:ImageLayer ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:string .
+
+oci:compressedDigest a owl:DatatypeProperty ;
+    rdfs:label "compressed digest"@en ;
+    IAO:0000115 "Compressed layer blob digest."@en ;
+    rdfs:comment "Compressed blob digest"@en ;
+    rdfs:domain oci:ImageLayer ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:string .
+
+oci:layerMediaType a owl:DatatypeProperty ;
+    rdfs:label "layer media type"@en ;
+    IAO:0000115 "OCI mediaType for this layer."@en ;
+    rdfs:comment "Layer media type"@en ;
+    rdfs:domain oci:ImageLayer ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:string .
+
+oci:hasManifest a owl:ObjectProperty ;
+    rdfs:label "has manifest"@en ;
+    IAO:0000115 "Index has a platform manifest entry."@en ;
+    rdfs:comment "Index contains manifest"@en ;
+    rdfs:domain oci:ImageIndex ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range oci:ImageManifest .
+
+oci:hasLayer a owl:ObjectProperty ;
+    rdfs:label "has layer"@en ;
+    IAO:0000115 "Manifest has an ordered layer."@en ;
+    rdfs:comment "Manifest has layer"@en ;
+    rdfs:domain oci:ImageManifest ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range oci:ImageLayer .
+
+oci:derivedFromImage a owl:ObjectProperty ;
+    rdfs:label "derived from image"@en ;
+    IAO:0000115 "Base-image lineage: this manifest is derived FROM a base image (FROM ubi9/ubi-minimal@sha256:...)."@en ;
+    rdfs:comment "Base image lineage (FROM)"@en ;
+    rdfs:domain oci:ImageManifest ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range oci:ImageManifest .
+
+oci:installedPackage a owl:ObjectProperty ;
+    rdfs:label "installed package in image"@en ;
+    IAO:0000115 "OS package (rpmdb/dpkg/apk db entry) installed in this image/layer context. Distinguish from unmanaged filesystem artifacts via containsFile/materializesPackage."@en ;
+    rdfs:comment "OS package installed in image"@en ;
+    rdfs:domain oci:ImageManifest ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range pkg:Package .
+
+oci:installedInLayer a owl:ObjectProperty ;
+    rdfs:label "installed in layer"@en ;
+    IAO:0000115 "Which layer introduced this installed package; used with whiteout semantics."@en ;
+    rdfs:comment "Layer where package/file was introduced"@en ;
+    rdfs:domain pkg:Package ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range oci:ImageLayer .
+
+oci:containsFile a owl:ObjectProperty ;
+    rdfs:label "contains file"@en ;
+    IAO:0000115 "Image/manifest/layer contains an InstalledFile (covers both OS-package files and unmanaged language artifacts like JARs in /app/lib)."@en ;
+    rdfs:comment "Image contains file (OS or unmanaged)"@en ;
+    rdfs:domain oci:ImageManifest ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range pkg:InstalledFile .
+
+oci:whiteoutFor a owl:DatatypeProperty ;
+    rdfs:label "whiteout for"@en ;
+    IAO:0000115 "OCI whiteout marker (.wh.<name>) — this layer whites out (deletes) a file/path from a lower layer; do not count the lower-layer RPM as live."@en ;
+    rdfs:comment "Whiteout marker for a path"@en ;
+    rdfs:domain oci:ImageLayer ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:string .
+
+oci:ociPurl a owl:DatatypeProperty ;
+    rdfs:label "OCI PURL"@en ;
+    IAO:0000115 "pkg:oci PURL for this image manifest (e.g. pkg:oci/library/ubuntu@sha256:abc?arch=amd64). Bridge to package inventory."@en ;
+    rdfs:comment "OCI PURL for image manifest"@en ;
+    rdfs:domain oci:ImageManifest ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:anyURI .
+
+oci: a owl:Ontology ;
+    rdfs:label "OCI Container Image Ontology"@en ;
+    dcterms:abstract "OCI Image Index → platform Manifest → ordered ImageLayer stack, base-image lineage, and effective runtime inventory (OS packages + unmanaged language artifacts) respecting whiteouts. Bridges to core Package/PackageIdentity and InstalledFile." ;
+    dcterms:created "2026-12-02"^^xsd:date ;
+    dcterms:creator <https://packagegraph.github.io/> ;
+    dcterms:description "Ontology for OCI container images: manifests, layers, base-image lineage, and inventory." ;
+    dcterms:license <https://creativecommons.org/publicdomain/zero/1.0/> ;
+    dcterms:title "OCI Container Image Ontology" ;
+    owl:imports pkg: ;
+    dcterms:modified "2026-12-02"^^xsd:date ;
+    owl:priorVersion <https://purl.org/packagegraph/ontology/oci/0.15.0> ;
+    owl:versionIRI <https://purl.org/packagegraph/ontology/oci/0.16.0> ;
+    rdfs:seeAlso <https://purl.org/packagegraph/ontology/oci/shapes> ;
+    owl:versionInfo "0.16.0" .

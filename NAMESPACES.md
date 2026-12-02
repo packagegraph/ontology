@@ -25,6 +25,7 @@ Ontology modules with TTL files and registered PURLs.
 | `homebrew#` | `homebrew.ttl` | `/packagegraph/ontology/homebrew` | Homebrew (macOS + Linux) |
 | `chocolatey#` | `chocolatey.ttl` | `/packagegraph/ontology/chocolatey` | Chocolatey (Windows, NuGet-based) |
 | `nix#` | `nix.ttl` | `/packagegraph/ontology/nix` | Nix (cross-platform, functional) |
+| `oci#` | `oci.ttl` | `/packagegraph/ontology/oci` | OCI container images (manifests, layers, base-image lineage, inventory) |
 | `vcs#` | `vcs.ttl` | `/packagegraph/ontology/vcs` | Version control systems |
 | `security#` | `security.ttl` | `/packagegraph/ontology/security` | Vulnerabilities and advisories |
 | `slsa#` | `slsa.ttl` | `/packagegraph/ontology/slsa` | SLSA supply chain attestation |
@@ -101,7 +102,6 @@ Names reserved for future ontology modules. No TTL file or PURL exists yet.
 
 | Namespace | Ecosystem | Notes |
 |-----------|-----------|-------|
-| `oci#` | OCI container images | Docker Hub, GHCR, Quay |
 | `helm#` | Helm charts | Kubernetes package manager, Artifact Hub |
 | `olm#` | Operator Lifecycle Manager | Operator bundles, OperatorHub.io, CSVs/CRDs |
 | `kustomize#` | Kustomize | Components, bases, overlays as reusable units |

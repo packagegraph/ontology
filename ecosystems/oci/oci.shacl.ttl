@@ -1,0 +1,22 @@
+@prefix oci: <https://purl.org/packagegraph/ontology/oci#> .
+@prefix pkg: <https://purl.org/packagegraph/ontology/core#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+oci:ImageIndexShape a sh:NodeShape ;
+    sh:property [ sh:class oci:ImageManifest ; sh:message "hasManifest must be an ImageManifest."@en ; sh:path oci:hasManifest ] ;
+    sh:targetClass oci:ImageIndex .
+
+oci:ImageManifestShape a sh:NodeShape ;
+    sh:property [ sh:datatype xsd:string ; sh:maxCount 1 ; sh:message "imageDigest at most one."@en ; sh:path oci:imageDigest ],
+        [ sh:datatype xsd:anyURI ; sh:maxCount 1 ; sh:message "ociPurl at most one."@en ; sh:path oci:ociPurl ],
+        [ sh:class oci:ImageLayer ; sh:message "hasLayer must be an ImageLayer."@en ; sh:path oci:hasLayer ],
+        [ sh:class pkg:Package ; sh:message "installedPackage must be a Package."@en ; sh:path oci:installedPackage ] ;
+    sh:targetClass oci:ImageManifest .
+
+oci:ImageLayerShape a sh:NodeShape ;
+    sh:property [ sh:datatype xsd:integer ; sh:maxCount 1 ; sh:minInclusive 0 ; sh:message "layerIndex must be non-negative integer."@en ; sh:path oci:layerIndex ],
+        [ sh:datatype xsd:string ; sh:maxCount 1 ; sh:message "diffId at most one."@en ; sh:path oci:diffId ],
+        [ sh:datatype xsd:string ; sh:maxCount 1 ; sh:message "compressedDigest at most one."@en ; sh:path oci:compressedDigest ],
+        [ sh:datatype xsd:string ; sh:message "whiteoutFor markers (zero or more) must be strings."@en ; sh:path oci:whiteoutFor ] ;
+    sh:targetClass oci:ImageLayer .
