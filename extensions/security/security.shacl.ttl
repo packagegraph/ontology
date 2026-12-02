@@ -343,14 +343,53 @@ sec:MatchedRangeShape a sh:NodeShape ;
 
 sec:MatchedPackageShape a sh:NodeShape ;
     sh:node sec:ClaimPackageVersionShape ;
-    sh:property [ sh:path pkg:isVersionOf ; sh:class pkg:PackageIdentity ; sh:maxCount 1 ] ;
+    sh:property [ sh:path pkg:isVersionOf ; sh:class pkg:PackageIdentity ; sh:maxCount 1 ],
+                [ sh:path maven:classifier ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
     sh:or (
         [ sh:property [ sh:path pkg:isVersionOf ; sh:minCount 1 ] ]
         [ sh:property [ sh:path pkg:purl ; sh:datatype xsd:anyURI ; sh:minCount 1 ] ]
         [ sh:property [ sh:path pkg:packageName ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ] ]
         [ sh:property [ sh:path maven:groupId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ],
                       [ sh:path maven:artifactId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ]
-    ) .
+    ) ;
+    sh:sparql [
+        sh:message "The native Maven artifact must agree with its PURL's classifier and, for a main artifact with known packaging, its type."@en ;
+        sh:select """
+            PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+            PREFIX maven: <https://purl.org/packagegraph/ontology/maven#>
+            SELECT DISTINCT $this WHERE {
+                $this (pkg:purl|pkg:isVersionOf/pkg:purl) ?purl .
+                FILTER(STRSTARTS(STR(?purl), "pkg:maven/"))
+                OPTIONAL { $this maven:classifier ?native }
+                OPTIONAL { $this maven:packaging ?packaging }
+                BIND(STRBEFORE(CONCAT(STR(?purl), "#"), "#") AS ?withoutSubpath)
+                BIND(CONCAT("&", STRAFTER(?withoutSubpath, "?"), "&") AS ?query)
+                BIND(STRBEFORE(STRAFTER(?query, "&classifier="), "&") AS ?classifier)
+                BIND(STRBEFORE(STRAFTER(?query, "&type="), "&") AS ?specifiedType)
+                BIND(IF(?specifiedType = "", "jar", ?specifiedType) AS ?type)
+                # Compare URI-encoded values, including PURLs that retain literal colons or slashes.
+                BIND(REPLACE(REPLACE(?classifier, ":", "%3A"), "/", "%2F") AS ?encodedClassifier)
+                BIND(IF(?type IN ("maven-plugin", "ejb"), "jar", ?type) AS ?extension)
+                BIND(IF(STR(?packaging) IN ("maven-plugin", "ejb"), "jar", STR(?packaging)) AS ?nativeExtension)
+                BIND(?extension IN ("jar", "pom", "war", "ear", "rar") AS ?mainType)
+                FILTER (
+                    (BOUND(?native) && (
+                        (?classifier != "" && ENCODE_FOR_URI(STR(?native)) != ?encodedClassifier) ||
+                        (?classifier = "" && (
+                            (?mainType && STR(?native) != "") ||
+                            (?type = "test-jar" && STR(?native) != "tests") ||
+                            (?type = "java-source" && STR(?native) != "sources") ||
+                            (?type = "javadoc" && STR(?native) != "javadoc") ||
+                            (?type = "ejb-client" && STR(?native) != "client")
+                        ))
+                    )) ||
+                    # Project packaging can differ from an attached artifact's extension.
+                    (?classifier = "" && ?mainType && ?nativeExtension IN ("jar", "pom", "war", "ear", "rar") &&
+                     ?nativeExtension != ?extension)
+                )
+            }
+        """
+    ] .
 
 sec:RangeMatchShape a sh:NodeShape ;
     sh:targetClass sec:RangeMatch ;
@@ -371,7 +410,7 @@ sec:RangeMatchShape a sh:NodeShape ;
             SELECT $this WHERE {
                 $this sec:matchedRange/sec:affectsEcosystem ?eco ; sec:matchedPackage ?p .
                 BIND(EXISTS { ?p a maven:MavenArtifact } ||
-                     EXISTS { ?p (maven:groupId|maven:artifactId) ?part } ||
+                     EXISTS { ?p (maven:groupId|maven:artifactId|maven:classifier|maven:packaging) ?part } ||
                      EXISTS { ?p (pkg:purl|pkg:isVersionOf/pkg:purl) ?u .
                               FILTER(STRSTARTS(STR(?u), "pkg:maven/")) } AS ?nativeMaven)
                 BIND((?eco = maven:MavenEcosystem ||
@@ -410,6 +449,7 @@ sec:RangeMatchShape a sh:NodeShape ;
                            FILTER(STRSTARTS(STR(?purl), "pkg:maven/"))
                            BIND(REPLACE(STR(?purl), "[@?#].*$", "") AS ?mavenPurl) }
                 BIND((BOUND(?group) || BOUND(?artifact) || BOUND(?mavenPurl) || EXISTS { ?p a maven:MavenArtifact } ||
+                      EXISTS { ?p (maven:classifier|maven:packaging) ?part } ||
                       EXISTS { ?range sec:affectsEcosystem/(owl:sameAs|^owl:sameAs|skos:exactMatch|^skos:exactMatch)* maven:MavenEcosystem }) AS ?isMaven)
                 FILTER((BOUND(?normalized) && !BOUND(?sourceName)) ||
                        (BOUND(?sourceName) && (
@@ -428,7 +468,7 @@ sec:RangeMatchShape a sh:NodeShape ;
         """
     ] ;
     sh:sparql [
-        sh:message "The matched package must have the identity, canonical identity PURL and distribution release specified by the range."@en ;
+        sh:message "The matched package must have the identity, canonical identity PURL and distribution release specified by the range. A concrete Maven PURL must identify that build's version and identity."@en ;
         sh:select """
             PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
             PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
@@ -441,7 +481,59 @@ sec:RangeMatchShape a sh:NodeShape ;
                 UNION
                 { $this sec:matchedRange/sec:affectsRelease ?release ; sec:matchedPackage ?package .
                   FILTER NOT EXISTS { ?package pkg:partOfRelease ?release } }
+                UNION
+                { $this sec:matchedPackage ?package .
+                  ?package pkg:purl ?concrete ; pkg:hasVersion/pkg:versionString ?version .
+                  FILTER(STRSTARTS(STR(?concrete), "pkg:maven/"))
+                  OPTIONAL { ?package pkg:isVersionOf/pkg:purl ?identityPurl }
+                  BIND(REPLACE(STR(?concrete), "^([^@?#]+)@[^?#]+", "$1") AS ?versionless)
+                  BIND(STRAFTER(REPLACE(STR(?concrete), "[?#].*$", ""), "@") AS ?purlVersion)
+                  # Canonical PURLs can retain literal colons and slashes in the version.
+                  BIND(REPLACE(REPLACE(?purlVersion, ":", "%3A"), "/", "%2F") AS ?encodedVersion)
+                  FILTER (?encodedVersion != ENCODE_FOR_URI(STR(?version)) ||
+                          (BOUND(?identityPurl) && ?versionless != STR(?identityPurl))) }
             }
+        """
+    ], [
+        sh:message "A Maven range match requires the supplied native coordinates, package and identity names, and PURLs to agree on the group and artifact."@en ;
+        sh:select """
+            PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+            PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
+            PREFIX maven: <https://purl.org/packagegraph/ontology/maven#>
+            PREFIX owl: <http://www.w3.org/2002/07/owl#>
+            PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+            SELECT $this WHERE {
+                $this sec:matchedPackage ?p .
+                FILTER (EXISTS { ?p a maven:MavenArtifact } ||
+                        EXISTS { ?p (maven:groupId|maven:artifactId|maven:classifier|maven:packaging) ?part } ||
+                        EXISTS { ?p (pkg:purl|pkg:isVersionOf/pkg:purl) ?u . FILTER(STRSTARTS(STR(?u), "pkg:maven/")) } ||
+                        EXISTS { $this sec:matchedRange/sec:affectsEcosystem/(owl:sameAs|^owl:sameAs|skos:exactMatch|^skos:exactMatch)* maven:MavenEcosystem })
+                # Compare each component independently. A short display name
+                # supplies an artifact, and a partial native record may lack a group.
+                {
+                    ?p maven:groupId ?nativeGroup . BIND(ENCODE_FOR_URI(STR(?nativeGroup)) AS ?group)
+                } UNION {
+                    ?p maven:artifactId ?nativeArtifact . BIND(ENCODE_FOR_URI(STR(?nativeArtifact)) AS ?artifact)
+                } UNION {
+                    ?p (pkg:purl|pkg:isVersionOf/pkg:purl) ?purl .
+                    BIND(REPLACE(STR(?purl), "[@?#].*$", "") AS ?base)
+                    BIND(STRBEFORE(?base, "/") AS ?type)
+                    BIND(STRAFTER(?base, "/") AS ?path)
+                    BIND(STRBEFORE(?path, "/") AS ?group)
+                    BIND(STRAFTER(?path, "/") AS ?artifact)
+                } UNION {
+                    ?p (pkg:packageName|pkg:isVersionOf/pkg:identityName) ?name .
+                    FILTER(CONTAINS(STR(?name), ":"))
+                    BIND(ENCODE_FOR_URI(STRBEFORE(STR(?name), ":")) AS ?group)
+                    BIND(ENCODE_FOR_URI(STRAFTER(STR(?name), ":")) AS ?artifact)
+                } UNION {
+                    ?p (pkg:packageName|pkg:isVersionOf/pkg:identityName) ?name .
+                    FILTER(!CONTAINS(STR(?name), ":"))
+                    BIND(ENCODE_FOR_URI(STR(?name)) AS ?artifact)
+                }
+            } GROUP BY $this
+              HAVING (COUNT(DISTINCT ?group) > 1 || COUNT(DISTINCT ?artifact) > 1 ||
+                      MAX(IF(BOUND(?type) && ?type != "pkg:maven", 1, 0)) > 0)
         """
     ] .
 

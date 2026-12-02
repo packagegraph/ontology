@@ -69,6 +69,20 @@ def named_match(name, ecosystem):
     return graph
 
 
+def maven_variant(qualifiers):
+    graph = data(MATCH)
+    base = "pkg:maven/example/library"
+    identity = Literal(base + qualifiers, datatype=XSD.anyURI)
+    graph.set((EX.id, PKG.purl, identity))
+    graph.set((EX.r, SEC.affectsPurl, identity))
+    graph.set(
+        (EX.p, PKG.purl, Literal(base + "@1.2" + qualifiers, datatype=XSD.anyURI))
+    )
+    graph.add((EX.p, MVN.groupId, Literal("example")))
+    graph.add((EX.p, MVN.artifactId, Literal("library")))
+    return graph
+
+
 class SecurityImpactTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -234,6 +248,99 @@ class SecurityImpactTests(unittest.TestCase):
         )
         self.check(graph, expected=False)
 
+    def test_canonical_range_keys_must_agree_with_every_supplied_maven_coordinate(self):
+        for omitted_key in (SEC.affectsIdentity, SEC.affectsPurl):
+            with self.subTest(omitted_key=omitted_key):
+                graph = data(MATCH)
+                graph.remove((EX.r, omitted_key, None))
+                graph.remove((EX.p, PKG.packageName, None))
+                graph.remove((EX.id, PKG.identityName, None))
+                self.check(graph)
+                for predicate, correct, wrong in (
+                    (MVN.groupId, "example", "org.unrelated"),
+                    (MVN.artifactId, "library", "unrelated"),
+                ):
+                    with self.subTest(predicate=predicate):
+                        graph.add((EX.p, predicate, Literal(correct)))
+                        self.check(graph)
+                        graph.add((EX.p, predicate, Literal(wrong)))
+                        self.check(graph, expected=False)
+                        graph.remove((EX.p, predicate, None))
+
+    def test_identity_only_maven_match_checks_names_and_the_concrete_purl(self):
+        graph = data(MATCH)
+        graph.remove((EX.r, SEC.affectsPurl, None))
+        graph.set((EX.p, PKG.packageName, Literal("library")))
+        graph.set(
+            (
+                EX.p,
+                PKG.purl,
+                Literal("pkg:maven/example/library@1.2", datatype=XSD.anyURI),
+            )
+        )
+        self.check(graph)
+        for subject, predicate, wrong in (
+            (
+                EX.p,
+                PKG.purl,
+                Literal("pkg:maven/other/library@1.2", datatype=XSD.anyURI),
+            ),
+            (EX.p, PKG.purl, Literal("pkg:npm/library@1.2", datatype=XSD.anyURI)),
+            (EX.p, PKG.packageName, Literal("another")),
+            (EX.id, PKG.identityName, Literal("other:library")),
+        ):
+            with self.subTest(subject=subject, predicate=predicate, wrong=wrong):
+                original = graph.value(subject, predicate)
+                graph.set((subject, predicate, wrong))
+                self.check(graph, expected=False)
+                graph.set((subject, predicate, original))
+
+    def test_legacy_identity_without_a_purl_still_checks_native_maven_parts(self):
+        graph = data(MATCH)
+        graph.remove((EX.r, SEC.affectsPurl, None))
+        graph.remove((EX.id, PKG.purl, None))
+        graph.remove((EX.p, PKG.packageName, None))
+        graph.add((EX.p, MVN.artifactId, Literal("library")))
+        self.check(graph)
+        graph.add((EX.p, MVN.groupId, Literal("unrelated")))
+        self.check(graph, expected=False)
+        graph.remove((EX.id, PKG.identityName, None))
+        self.check(graph)
+
+    def test_versioned_maven_purl_preserves_the_compared_version_and_identity_qualifiers(
+        self,
+    ):
+        graph = data(MATCH)
+        graph.remove((EX.r, SEC.affectsPurl, None))
+        graph.set(
+            (
+                EX.id,
+                PKG.purl,
+                Literal(
+                    "pkg:maven/example/library?classifier=sources", datatype=XSD.anyURI
+                ),
+            )
+        )
+        graph.set((EX.version, PKG.versionString, Literal("1.2+build")))
+        graph.set(
+            (
+                EX.p,
+                PKG.purl,
+                Literal(
+                    "pkg:maven/example/library@1.2%2Bbuild?classifier=sources",
+                    datatype=XSD.anyURI,
+                ),
+            )
+        )
+        self.check(graph)
+        for conflicting in (
+            "pkg:maven/example/library@1.1?classifier=sources",
+            "pkg:maven/example/library@1.2%2Bbuild?classifier=javadoc",
+        ):
+            with self.subTest(conflicting=conflicting):
+                graph.set((EX.p, PKG.purl, Literal(conflicting, datatype=XSD.anyURI)))
+                self.check(graph, expected=False)
+
     def test_a_maven_artifact_id_alone_does_not_identify_its_group(self):
         graph = named_match("library", MVN.MavenEcosystem)
         graph.remove((EX.id, PKG.purl, None))
@@ -246,6 +353,80 @@ class SecurityImpactTests(unittest.TestCase):
         self.check(graph)
         graph.add((EX.p, MVN.groupId, Literal("other")))
         self.check(graph, expected=False)
+
+    def test_maven_purl_classifier_selects_the_compared_artifact(self):
+        for qualifiers, native, expected in (
+            ("?classifier=sources", "javadoc", False),
+            ("?classifier=sources", "sources", True),
+            ("?classifier=sources", None, True),
+            ("", "sources", False),
+            ("?type=jar", "", True),
+            ("?type=test-jar", "tests", True),
+            ("?type=test-jar", "sources", False),
+            ("?classifier=custom&type=test-jar", "custom", True),
+            ("?classifier=linux%2Bx86_64&type=jar#docs", "linux+x86_64", True),
+            ("?type=custom-plugin-type", "custom", True),
+            ("?classifier=sources&type=custom-plugin-type", "javadoc", False),
+        ):
+            with self.subTest(qualifiers=qualifiers, native=native):
+                graph = maven_variant(qualifiers)
+                if native is not None:
+                    graph.add((EX.p, MVN.classifier, Literal(native)))
+                self.check(graph, expected)
+
+    def test_compared_maven_type_respects_artifact_handlers_and_attached_archives(self):
+        for qualifiers, packaging, expected in (
+            ("", "war", False),
+            ("?type=war", "ear", False),
+            ("?type=war", "war", True),
+            ("?type=jar", "maven-plugin", True),
+            ("?type=maven-plugin", "jar", True),
+            ("?type=test-jar", "jar", True),
+            ("?classifier=tests", "test-jar", True),
+            ("?classifier=sources", "war", True),
+            ("?type=custom-plugin-type", "jar", True),
+            ("?type=jar", "custom-plugin-packaging", True),
+        ):
+            with self.subTest(qualifiers=qualifiers, packaging=packaging):
+                graph = maven_variant(qualifiers)
+                graph.add((EX.p, MVN.packaging, Literal(packaging)))
+                self.check(graph, expected)
+
+    def test_native_classifier_without_a_purl_can_qualify_a_ga_range(self):
+        graph = named_match("example:library", MVN.MavenEcosystem)
+        graph.remove((EX.id, PKG.purl, None))
+        graph.add((EX.p, MVN.groupId, Literal("example")))
+        graph.add((EX.p, MVN.artifactId, Literal("library")))
+        graph.add((EX.p, MVN.classifier, Literal("sources")))
+        self.check(graph)
+        graph.add((EX.p, MVN.classifier, Literal("javadoc")))
+        self.check(graph, expected=False)
+
+    def test_native_maven_variant_keys_require_compatible_purls_on_either_role(self):
+        for owner in (EX.id, EX.p):
+            with self.subTest(owner=owner):
+                graph = maven_variant("?classifier=sources")
+                graph.remove((EX.r, SEC.affectsPurl, None))
+                graph.remove((EX.p if owner == EX.id else EX.id, PKG.purl, None))
+                graph.remove((EX.p, MVN.groupId, None))
+                graph.remove((EX.p, MVN.artifactId, None))
+                graph.add((EX.p, MVN.classifier, Literal("javadoc")))
+                self.check(graph, expected=False)
+                graph.set((EX.p, MVN.classifier, Literal("sources")))
+                self.check(graph)
+                graph.set(
+                    (
+                        owner,
+                        PKG.purl,
+                        Literal(
+                            "pkg:npm/library"
+                            if owner == EX.id
+                            else "pkg:npm/library@1.2",
+                            datatype=XSD.anyURI,
+                        ),
+                    )
+                )
+                self.check(graph, expected=False)
 
     def test_name_witnesses_cannot_disagree_with_each_other(self):
         graph = named_match("native", EX.ecosystem)
