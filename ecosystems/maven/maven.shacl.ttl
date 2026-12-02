@@ -60,3 +60,32 @@ maven:DependencyListOrderShape a sh:NodeShape ;
                 FILTER (?i = ?j)
             }"""
     ] .
+
+maven:EffectiveScopeShape a sh:NodeShape ;
+    sh:targetClass pkg:ScopedDependencyResolution ;
+    sh:targetSubjectsOf pkg:resolutionScope, pkg:resolutionComplete ;
+    sh:sparql [
+        sh:message "A selected Maven artifact has a compile, runtime, provided, test, system or unknown effective scope."@en ;
+        sh:select """
+            PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+            PREFIX maven: <https://purl.org/packagegraph/ontology/maven#>
+            PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+            SELECT $this ?value WHERE {
+                $this pkg:resolvedForRoot/a/rdfs:subClassOf* maven:MavenArtifact .
+                $this pkg:hasResolvedEdge/pkg:effectiveScope ?value .
+                FILTER (?value NOT IN ("compile", "runtime", "provided", "test", "system", "unknown"))
+            }"""
+    ], [
+        sh:message "Maven runtime-classpath edges have effective compile or runtime scope. Unknown scope is allowed only when completeness is partial or unspecified."@en ;
+        sh:select """
+            PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+            PREFIX maven: <https://purl.org/packagegraph/ontology/maven#>
+            SELECT $this ?value WHERE {
+                $this pkg:resolutionScope maven:RuntimeClasspath ; pkg:hasResolvedEdge ?value .
+                ?value pkg:effectiveScope ?scope .
+                FILTER (?scope NOT IN ("compile", "runtime", "unknown") ||
+                    (?scope = "unknown" && EXISTS {
+                        $this pkg:resolutionComplete ?complete . FILTER (?complete = true)
+                    }))
+            }"""
+    ] .

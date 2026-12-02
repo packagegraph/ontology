@@ -1,15 +1,19 @@
 """OWL and SHACL regressions for dependency declarations and inventory evidence."""
 
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from owlrl import DeductiveClosure, OWLRL_Semantics
 from pyshacl import validate
-from rdflib import RDFS, Graph, Literal, Namespace
-from rdflib.namespace import SH
+from rdflib import RDF, RDFS, BNode, Graph, Literal, Namespace
+from rdflib.namespace import PROV, SH
 
+from packagegraph.resolutions import connectivity_errors
 from scripts.fix_ecosystem_patterns import fix_module
+from scripts.validate_integration import run_test
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "https://purl.org/packagegraph/ontology/"
@@ -27,6 +31,12 @@ ENTITIES = """
     ex:v a p:Version ; p:versionString "1" .
     ex:id a p:PackageIdentity ; p:identityName "lib" ; rdfs:label "lib" .
     ex:snapshot a p:DataSnapshot ; rdfs:label "Snapshot" .
+"""
+RESOLUTION = """
+    ex:run a p:DependencyResolution ; p:resolvedForRoot ex:app ;
+        p:resolvedAgainstSnapshot ex:snapshot ; p:resolvedByMethod "resolver/1" ;
+        p:hasResolvedEdge ex:edge .
+    ex:edge a p:ResolvedDependency ; p:resolvedFrom ex:app ; p:resolvedTo ex:lib .
 """
 
 
@@ -161,6 +171,224 @@ class ImpactEvidenceShapes(unittest.TestCase):
         data.remove((EX.b, MVN.declarationOrder, None))
         data.set((EX.b, PKG.dependencyType, PKG.homepage))
         self.check(data, False, EX.b)
+
+    def test_legacy_missing_scope_and_qualified_root(self):
+        legacy = dataset(RESOLUTION)
+        self.check(legacy)
+        legacy.add((EX.run, RDF.type, PKG.ScopedDependencyResolution))
+        self.check(legacy, False)
+        for scope in ("unknown", "runtime"):
+            legacy.set((EX.edge, PKG.effectiveScope, Literal(scope)))
+            self.check(legacy)
+        legacy.add((EX.edge, PKG.effectiveScope, Literal("test")))
+        self.check(legacy, False)
+
+    def test_resolution_coverage_flag_requires_exactly_one_iri_scope(self):
+        graph = dataset(
+            RESOLUTION
+            + 'ex:run a p:ScopedDependencyResolution . ex:edge p:effectiveScope "runtime" .'
+        )
+        self.check(graph)
+        graph.add((EX.run, PKG.resolutionComplete, Literal(False)))
+        self.check(graph, False, EX.run)
+        for scope in (BNode(), Literal("runtime")):
+            with self.subTest(scope=scope):
+                graph.set((EX.run, PKG.resolutionScope, scope))
+                self.check(graph, False, EX.run)
+        graph.set((EX.run, PKG.resolutionScope, EX.otherClasspath))
+        self.check(graph)
+        graph.add((EX.run, PKG.resolutionScope, MVN.RuntimeClasspath))
+        self.check(graph, False, EX.run)
+        graph.remove((EX.run, PKG.resolutionScope, EX.otherClasspath))
+        graph.set((EX.run, PKG.resolutionComplete, Literal("partial")))
+        self.check(graph, False, EX.run)
+        graph.set((EX.run, PKG.resolutionComplete, Literal(False)))
+        graph.add((EX.run, PKG.resolutionComplete, Literal(True)))
+        graph.add((EX.run, PROV.wasDerivedFrom, EX.report))
+        self.check(graph, False, EX.run)
+        graph.remove((EX.run, PKG.resolutionComplete, None))
+        self.check(graph)
+
+    def test_complete_resolution_coverage_accepts_empty_sourced_run(self):
+        graph = dataset("""
+            ex:run a p:ScopedDependencyResolution ; p:resolvedForRoot ex:app ;
+                p:resolvedAgainstSnapshot ex:snapshot ; p:resolvedByMethod "resolver/1" ;
+                p:resolutionScope m:RuntimeClasspath ; p:resolutionComplete true .
+        """)
+        self.check(graph, False, EX.run)
+        for source in (BNode(), Literal("local report"), EX.run):
+            with self.subTest(source=source):
+                graph.set((EX.run, PROV.wasDerivedFrom, source))
+                self.check(graph, False, EX.run)
+        graph.add((EX.run, PROV.wasDerivedFrom, EX.report))
+        self.check(graph)
+        for field in (
+            PKG.resolvedForRoot,
+            PKG.resolvedByMethod,
+            PKG.resolvedAgainstSnapshot,
+        ):
+            with self.subTest(field=field):
+                value = graph.value(EX.run, field)
+                graph.remove((EX.run, field, value))
+                self.check(graph, False, EX.run)
+                graph.add((EX.run, field, value))
+
+    def test_complete_maven_runtime_coverage_cannot_hide_unknown_edge_scopes(self):
+        graph = dataset(
+            RESOLUTION
+            + """
+            ex:run a p:ScopedDependencyResolution ; p:resolutionScope m:RuntimeClasspath .
+            ex:edge p:effectiveScope "unknown" .
+        """
+        )
+        graph.add((EX.run, PROV.wasDerivedFrom, EX.report))
+        self.check(graph)
+        graph.add((EX.run, PKG.resolutionComplete, Literal(False)))
+        self.check(graph)
+        graph.set((EX.run, PKG.resolutionComplete, Literal(True)))
+        self.check(graph, False, EX.run)
+        graph.set((EX.edge, PKG.effectiveScope, Literal("runtime")))
+        self.check(graph)
+
+    def test_maven_runtime_coverage_only_contains_runtime_classpath_members(self):
+        graph = dataset(
+            RESOLUTION
+            + """
+            ex:run p:resolutionScope m:RuntimeClasspath .
+        """
+        )
+        graph.add((EX.run, PROV.wasDerivedFrom, EX.report))
+        for flag in (None, False, True):
+            if flag is not None:
+                graph.set((EX.run, PKG.resolutionComplete, Literal(flag)))
+            for scope in ("compile", "runtime", "provided", "test", "system"):
+                with self.subTest(flag=flag, scope=scope):
+                    graph.set((EX.edge, PKG.effectiveScope, Literal(scope)))
+                    included = scope in ("compile", "runtime")
+                    self.check(graph, included, None if included else EX.run)
+        graph.set((EX.run, PKG.resolutionScope, EX.fullResolverTree))
+        self.check(graph)
+
+    def test_coverage_assertion_requires_reachability_even_without_materialized_subclass(
+        self,
+    ):
+        graph = dataset(
+            RESOLUTION
+            + """
+            ex:run p:resolutionScope m:RuntimeClasspath ; p:resolutionComplete false .
+            ex:edge p:effectiveScope "runtime" .
+        """
+        )
+        graph.remove((EX.run, RDF.type, None))
+        graph.set((EX.edge, PKG.resolvedFrom, EX.lib))
+        self.assertTrue(connectivity_errors(graph))
+        self.check(graph, False, EX.run)
+        graph.remove((EX.run, PKG.resolutionComplete, None))
+        self.assertTrue(connectivity_errors(graph))
+        graph.remove((EX.run, PKG.resolutionScope, None))
+        self.assertFalse(connectivity_errors(graph))
+        graph.add((EX.run, PKG.resolutionComplete, Literal(False)))
+        self.assertTrue(connectivity_errors(graph))
+
+    def test_scoped_maven_value_is_an_effective_dependency_scope(self):
+        data = dataset(
+            RESOLUTION
+            + """
+            ex:run a p:ScopedDependencyResolution .
+            ex:app a m:MavenArtifact ; m:groupId "example" ; m:artifactId "app" .
+            ex:edge p:effectiveScope "compile" .
+        """
+        )
+        self.check(data)
+        data.set((EX.edge, PKG.effectiveScope, Literal("compile or test")))
+        self.check(data, False)
+        data.set((EX.edge, PKG.effectiveScope, Literal("unknown")))
+        self.check(data)
+
+    def test_scoped_endpoint_version_is_unique(self):
+        data = dataset(
+            RESOLUTION
+            + 'ex:run a p:ScopedDependencyResolution . ex:edge p:effectiveScope "runtime" .'
+        )
+        data.add((EX.lib, PKG.hasVersion, EX.old))
+        data.add((EX.old, RDF.type, PKG.Version))
+        data.add((EX.old, PKG.versionString, Literal("0")))
+        self.check(data, False)
+
+    def test_scoped_run_and_root_have_stable_names(self):
+        for subject, predicate, obj in [
+            (EX.run, None, None),
+            (EX.run, PKG.resolvedForRoot, EX.app),
+        ]:
+            g = dataset(
+                RESOLUTION
+                + 'ex:run a p:ScopedDependencyResolution . ex:edge p:effectiveScope "compile" .'
+            )
+            with self.subTest(predicate=predicate):
+                blank = BNode()
+                if predicate:
+                    g.remove((subject, predicate, obj))
+                    g.add((subject, predicate, blank))
+                    for p, o in list(g.predicate_objects(obj)):
+                        g.add((blank, p, o))
+                    g.set((EX.edge, PKG.resolvedFrom, blank))
+                else:
+                    for p, o in list(g.predicate_objects(subject)):
+                        g.remove((subject, p, o))
+                        g.add((blank, p, o))
+                self.check(g, False)
+
+    def test_legacy_edge_ownership_and_exclusive_scoped_membership(self):
+        graph = dataset(RESOLUTION + 'ex:edge p:effectiveScope "compile" .')
+        graph.remove((EX.run, PKG.hasResolvedEdge, EX.edge))
+        self.check(graph)
+        graph.add((EX.run, PKG.hasResolvedEdge, EX.edge))
+        for p, o in list(graph.predicate_objects(EX.run)):
+            graph.add((EX.otherRun, p, o))
+        self.check(graph)
+        graph.add((EX.run, RDF.type, PKG.ScopedDependencyResolution))
+        self.check(graph, False, EX.run)
+        graph.add((EX.otherRun, RDF.type, PKG.ScopedDependencyResolution))
+        self.check(graph, False, EX.otherRun)
+        graph.remove((EX.otherRun, None, None))
+        self.check(graph)
+        graph.set((EX.edge, PKG.resolvedFrom, EX.lib))
+        self.check(graph, False, EX.run)
+
+    def test_only_edges_in_this_run_can_connect_a_cycle_to_its_root(self):
+        data = dataset(
+            RESOLUTION
+            + """
+            ex:run a p:ScopedDependencyResolution ; p:hasResolvedEdge ex:cd, ex:dc .
+            ex:edge p:effectiveScope "runtime" .
+            ex:c a p:Package ; p:packageName "c" ; p:hasVersion ex:v .
+            ex:d a p:Package ; p:packageName "d" ; p:hasVersion ex:v .
+            ex:cd a p:ResolvedDependency ; p:resolvedFrom ex:c ; p:resolvedTo ex:d ; p:effectiveScope "runtime" .
+            ex:dc a p:ResolvedDependency ; p:resolvedFrom ex:d ; p:resolvedTo ex:c ; p:effectiveScope "runtime" .
+            ex:other a p:ScopedDependencyResolution ; p:resolvedForRoot ex:app ;
+                p:resolvedAgainstSnapshot ex:snapshot ; p:resolvedByMethod "resolver/2" ; p:hasResolvedEdge ex:bridge .
+            ex:bridge a p:ResolvedDependency ; p:resolvedFrom ex:app ; p:resolvedTo ex:c ; p:effectiveScope "runtime" .
+        """
+        )
+        with TemporaryDirectory() as tempdir:
+            path = Path(tempdir) / "inventory.ttl"
+            case = {
+                "name": "root-scoped cycle",
+                "ontologies": [ROOT / "core/core.ttl"],
+                "shapes": [ROOT / "core/core.shacl.ttl"],
+                "examples": [path],
+            }
+            data.serialize(destination=path)
+            with redirect_stdout(StringIO()) as output:
+                self.assertFalse(run_test(case))
+                self.assertIn(str(EX.run), output.getvalue())
+                self.assertIn(str(EX.cd), output.getvalue())
+            for p, o in data.predicate_objects(EX.bridge):
+                data.add((EX.localBridge, p, o))
+            data.add((EX.run, PKG.hasResolvedEdge, EX.localBridge))
+            data.serialize(destination=path)
+            with redirect_stdout(StringIO()):
+                self.assertTrue(run_test(case))
 
 
 if __name__ == "__main__":

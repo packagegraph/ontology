@@ -1072,3 +1072,20 @@ ex:arch-x86-64 a pkg:Architecture ;
     pkg:assessedAgainstSnapshot <https://packagegraph.github.io/d/snap/kubernetes/2026-08-30> ;
     pkg:lineageConfirmed true ;
     pkg:lineageEvidence "public-build-provenance" .
+
+# A synthetic resolver selected libssl3 for this wget invocation.
+ex:wget-example-run a pkg:ScopedDependencyResolution ;
+    pkg:resolvedForRoot ex:wget-deb ;
+    pkg:resolvedByMethod "example resolver 1.0" ;
+    pkg:resolvedAgainstSnapshot ex:wget-example-snapshot ;
+    pkg:hasResolvedEdge [
+        a pkg:ResolvedDependency ;
+        pkg:resolvedFrom ex:wget-deb ;
+        pkg:resolvedTo ex:libssl3-deb ;
+        pkg:effectiveScope "runtime"
+    ] .
+
+ex:wget-example-snapshot a pkg:DataSnapshot ;
+    rdfs:label "Synthetic wget dependency snapshot" ;
+    pkg:snapshotSource "illustrative resolver input" ;
+    pkg:snapshotTimestamp "2026-12-02T00:00:00Z"^^xsd:dateTime .

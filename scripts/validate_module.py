@@ -5,6 +5,11 @@ import sys
 from pathlib import Path
 from rdflib import Graph
 
+# Support both python scripts/validate_*.py and imports from the repository.
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from packagegraph.resolutions import connectivity_errors
+
 # Map namespace URIs to module directories (for resolving owl:imports)
 NS_TO_PATH = {
     "https://purl.org/packagegraph/ontology/core#": "core/core.ttl",
@@ -87,6 +92,12 @@ def validate_module(module_name, quiet=False):
     # Load examples if present
     if examples.exists():
         data_g.parse(str(examples), format="turtle")
+
+    errors = connectivity_errors(data_g)
+    if errors:
+        for error in errors:
+            print(f"  ✗ {module_name}: {error}")
+        return False
 
     # If no SHACL shapes, just validate parsing
     if not shacl.exists():

@@ -10,6 +10,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - `maven:declarationOrder` preserves the order needed to investigate equal-depth mediation.
+- `pkg:ScopedDependencyResolution` records the concrete root, resolver, snapshot and selected edges with their effective scopes. To assert complete coverage, identify the target `pkg:resolutionScope`, set `pkg:resolutionComplete` and link the captured output with `prov:wasDerivedFrom`.
 
 ### Changed
 

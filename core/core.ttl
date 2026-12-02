@@ -1793,6 +1793,26 @@ xsd:date a rdfs:Datatype .
     rdfs:isDefinedBy : ;
     rdfs:subClassOf owl:Thing .
 
+:ScopedDependencyResolution a owl:Class ;
+    rdfs:label "scope-qualified dependency resolution"@en ;
+    IAO:0000115 "A named resolution for a named root with one effective scope on every selected edge. Each selected edge belongs exclusively to this run and must be reachable from its root. Maven runtime classpath queries select compile and runtime within this single resolution. The string 'unknown' records an unavailable scope. Historical resolutions with missing scope may use the base class."@en ;
+    rdfs:isDefinedBy : ;
+    rdfs:subClassOf :DependencyResolution .
+
+:resolutionScope a owl:ObjectProperty ;
+    rdfs:label "resolution scope"@en ;
+    IAO:0000115 "The named set of resolver outputs whose enumeration is being assessed for this run, such as the root's Maven runtime classpath. The run identifies its root, resolver method and input snapshot. Effective scope on an individual edge records its phase."@en ;
+    rdfs:domain :ScopedDependencyResolution ;
+    rdfs:range skos:Concept ;
+    rdfs:isDefinedBy : .
+
+:resolutionComplete a owl:DatatypeProperty ;
+    rdfs:label "resolution complete"@en ;
+    IAO:0000115 "True when the resolver output has been completely enumerated for this run's declared resolution scope, including a verified empty result. False records partial coverage. An absent value leaves coverage unknown even when selected edges are present."@en ;
+    rdfs:domain :ScopedDependencyResolution ;
+    rdfs:range xsd:boolean ;
+    rdfs:isDefinedBy : .
+
 :resolvedForRoot a owl:ObjectProperty ;
     rdfs:label "resolved for root"@en ;
     IAO:0000115 "Root Package this resolution was computed for."@en ;
@@ -1858,7 +1878,7 @@ xsd:date a rdfs:Datatype .
 
 :effectiveScope a owl:DatatypeProperty ;
     rdfs:label "effective scope"@en ;
-    IAO:0000115 "Effective scope after propagation."@en ;
+    IAO:0000115 "Scope of this edge after propagation in its owning resolution. Use the ecosystem scope or the string 'unknown' when explicitly recording unavailable scope."@en ;
     rdfs:comment "Effective scope of resolved edge"@en ;
     rdfs:domain :ResolvedDependency ;
     rdfs:isDefinedBy : ;

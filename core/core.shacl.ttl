@@ -702,12 +702,74 @@ pkg:DependencyResolutionShape a sh:NodeShape ;
         [ sh:path pkg:resolvedByMethod ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A resolution must have exactly one method."@en ],
         [ sh:path pkg:resolvedAgainstSnapshot ; sh:class pkg:DataSnapshot ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A resolution must pin exactly one snapshot."@en ],
         [ sh:class pkg:ResolvedDependency ; sh:message "Each hasResolvedEdge must be a ResolvedDependency."@en ; sh:path pkg:hasResolvedEdge ] ;
-    sh:targetClass pkg:DependencyResolution .
+    sh:targetClass pkg:DependencyResolution ;
+    sh:targetSubjectsOf pkg:hasResolvedEdge, pkg:resolvedForRoot .
 
 pkg:ResolvedDependencyShape a sh:NodeShape ;
+    sh:targetClass pkg:ResolvedDependency ;
+    sh:targetObjectsOf pkg:hasResolvedEdge ;
+    sh:targetSubjectsOf pkg:resolvedFrom, pkg:resolvedTo, pkg:effectiveScope ;
     sh:property [ sh:path pkg:resolvedFrom ; sh:class pkg:Package ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A resolved edge must have exactly one source Package."@en ],
-        [ sh:path pkg:resolvedTo ; sh:class pkg:Package ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A resolved edge must have exactly one target Package."@en ] ;
-    sh:targetClass pkg:ResolvedDependency .
+        [ sh:path pkg:resolvedTo ; sh:class pkg:Package ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A resolved edge must have exactly one target Package."@en ],
+        [ sh:path pkg:effectiveScope ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:maxCount 1 ;
+            sh:message "An edge can carry one effective scope for its resolution."@en ] .
+
+pkg:ResolvedPackageVersionShape a sh:NodeShape ;
+    sh:class pkg:Package ;
+    sh:not [ sh:class pkg:PackageIdentity ] ;
+    sh:property [ sh:path pkg:hasVersion ; sh:minCount 1 ; sh:maxCount 1 ; sh:class pkg:Version ;
+        sh:node [ sh:property [ sh:path pkg:versionString ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "\\S" ] ] ;
+        sh:message "A package used as version-specific evidence must identify exactly one version resource."@en ] .
+
+pkg:ScopedDependencyResolutionShape a sh:NodeShape ;
+    rdfs:comment "SHACL checks local membership and predecessors. The module and integration validators also run packagegraph.resolutions to verify every member is reachable from this root exclusively through edges of this run, including cycles."@en ;
+    sh:targetClass pkg:ScopedDependencyResolution ;
+    sh:targetSubjectsOf pkg:resolutionScope, pkg:resolutionComplete ;
+    sh:node pkg:DependencyResolutionShape ;
+    sh:nodeKind sh:IRI ;
+    sh:or (
+        [ sh:property [ sh:path pkg:resolutionComplete ; sh:maxCount 0 ] ]
+        [ sh:property [ sh:path pkg:resolutionScope ; sh:minCount 1 ] ]
+    ) ;
+    sh:property [ sh:path pkg:resolutionScope ; sh:nodeKind sh:IRI ; sh:maxCount 1 ;
+            sh:message "Identify the resolver output universe with a single IRI."@en ],
+        [ sh:path pkg:resolutionComplete ; sh:datatype xsd:boolean ; sh:maxCount 1 ],
+        [ sh:path pkg:resolvedForRoot ; sh:nodeKind sh:IRI ; sh:node pkg:ResolvedPackageVersionShape ],
+        [ sh:path ( pkg:hasResolvedEdge [ sh:alternativePath ( pkg:resolvedFrom pkg:resolvedTo ) ] ) ;
+            sh:node pkg:ResolvedPackageVersionShape ],
+        [ sh:path pkg:resolvedByMethod ; sh:pattern "\\S" ],
+        [ sh:path pkg:hasResolvedEdge ; sh:node [
+            sh:property [ sh:path [ sh:inversePath pkg:hasResolvedEdge ] ; sh:minCount 1 ; sh:maxCount 1 ],
+                [ sh:path pkg:effectiveScope ; sh:minCount 1 ]
+        ] ; sh:message "Each scoped edge must belong exclusively to this run and have an effective scope. Record 'unknown' when unavailable."@en ] ;
+    sh:sparql [
+        sh:message "A complete resolution needs an IRI identifying the source evidence for its coverage."@en ;
+        sh:select """
+            PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+            PREFIX prov: <http://www.w3.org/ns/prov#>
+            SELECT $this WHERE {
+                $this pkg:resolutionComplete ?complete .
+                FILTER (?complete = true)
+                FILTER NOT EXISTS {
+                    $this prov:wasDerivedFrom ?source .
+                    FILTER (isIRI(?source) && ?source != $this)
+                }
+            }"""
+    ], [
+        sh:message "A non-root edge must have a predecessor in this resolution."@en ;
+        sh:select """
+            PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+            SELECT $this ?value WHERE {
+                $this pkg:resolvedForRoot ?root ; pkg:hasResolvedEdge ?value .
+                ?value pkg:resolvedFrom ?source .
+                FILTER (?source != ?root)
+                FILTER NOT EXISTS {
+                    $this pkg:hasResolvedEdge ?previous .
+                    ?previous pkg:resolvedTo ?source .
+                    FILTER (?previous != ?value)
+                }
+            }"""
+    ] .
 
 pkg:InstalledFileBridgeShape a sh:NodeShape ;
     sh:property [ sh:datatype xsd:string ; sh:maxCount 1 ; sh:message "installedFilePath must be at most one."@en ; sh:path pkg:installedFilePath ],

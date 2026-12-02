@@ -4,6 +4,7 @@
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix pkg: <https://purl.org/packagegraph/ontology/core#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
 maven:POM a owl:Class ;
@@ -157,6 +158,11 @@ maven:MavenRepository a owl:Class ;
     rdfs:comment "A Maven artifact repository (Central, JCenter, or private)"@en ;
     rdfs:isDefinedBy maven: ;
     rdfs:subClassOf pkg:Repository .
+
+maven:RuntimeClasspath a owl:NamedIndividual, skos:Concept ;
+    rdfs:label "Maven runtime classpath"@en ;
+    IAO:0000115 "A resolver output consisting of the selected direct and transitive dependencies on a root project's Maven runtime classpath. Its member edges have effective compile or runtime scope. A capture with partial or unreported completeness can record an unknown effective scope for a member."@en ;
+    rdfs:isDefinedBy maven: .
 
 maven:MavenEcosystem a owl:NamedIndividual,
         pkg:Ecosystem ;
