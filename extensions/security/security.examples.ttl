@@ -212,3 +212,55 @@ ex:snapshot-example a pkg:DataSnapshot ;
     pkg:snapshotSource "example" ;
     pkg:snapshotTimestamp "2024-03-20T00:00:00Z"^^xsd:dateTime ;
     rdfs:label "example snapshot" .
+
+# Example observations for the illustrative GHSA above. Its published range
+# is keyed by the npm name and ecosystem, with legacy introduced/fixed events.
+ex:lodash-affected-range sec:affectsEcosystem ex:npm-ecosystem .
+ex:npm-ecosystem a pkg:Ecosystem ; rdfs:label "npm" .
+ex:lodash-4.17.20 a pkg:Package ;
+    pkg:packageName "lodash" ;
+    pkg:upstreamEcosystem ex:npm-ecosystem ;
+    pkg:hasVersion [ a pkg:Version ; pkg:versionString "4.17.20" ] ;
+    rdfs:label "lodash 4.17.20" .
+
+ex:lodash-range-match a sec:RangeMatch ;
+    sec:matchedPackage ex:lodash-4.17.20 ;
+    sec:matchedRange ex:lodash-affected-range ;
+    sec:measurementSnapshot ex:snapshot-example ;
+    sec:measurementMethod "npm-semver-range/v1" ;
+    prov:generatedAtTime "2024-03-20T12:00:00Z"^^xsd:dateTime ;
+    prov:wasAttributedTo ex:inventory-scanner ;
+    prov:wasDerivedFrom ex:ghsa-2024-abcd .
+
+# This deployment review describes one copy of the library in the example
+# product. Its affirmative range match and the review remain independently usable.
+ex:example-app a pkg:Package ;
+    pkg:packageName "example-app" ;
+    pkg:hasVersion [ a pkg:Version ; pkg:versionString "1.0" ] ;
+    pkg:installsFile ex:app-lodash-file ;
+    rdfs:label "Example application 1.0" .
+ex:app-lodash-file a pkg:InstalledFile ;
+    pkg:installedFilePath "/srv/app/node_modules/lodash/lodash.js" ;
+    pkg:materializesPackage ex:lodash-4.17.20 .
+ex:example-deployment-review a sec:AttributedAssessment ;
+    sec:assessmentSubject ex:example-app ;
+    sec:assessmentOccurrence ex:app-lodash-file ;
+    sec:assessesVulnerability ex:ghsa-2024-abcd ;
+    sec:assessmentStatus sec:status-not-affected ;
+    sec:assessmentJustification sec:just-vulnerable-code-not-in-execute-path ;
+    sec:assessedAt "2024-03-21T10:00:00Z"^^xsd:dateTime ;
+    sec:assessmentMethod "application-review/v2" ;
+    sec:assessedAgainstSnapshot ex:snapshot-example ;
+    prov:wasAttributedTo ex:example-application-team ;
+    prov:wasDerivedFrom ex:lodash-range-match, ex:reviewed-runtime-configuration .
+
+ex:example-runtime-impact a sec:BlastRadiusMeasurement ;
+    sec:measuredVulnerability ex:ghsa-2024-abcd ;
+    sec:measurementPopulation ex:example-application-inventory ;
+    sec:measurementSnapshot ex:snapshot-example ;
+    prov:generatedAtTime "2024-03-21T12:00:00Z"^^xsd:dateTime ;
+    sec:measurementMethod "distinct-roots-reaching-a-range-match/v2" ;
+    sec:dependencyScope ex:resolved-runtime-classpath ;
+    sec:countingUnit pkg:Package ;
+    sec:impactCount 1 ;
+    sec:unresolvedCount 0 .

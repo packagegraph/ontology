@@ -338,6 +338,16 @@ sec:just-component-not-present a skos:Concept ;
     skos:inScheme sec:AssessmentJustificationScheme ;
     skos:prefLabel "component_not_present" .
 
+sec:just-vulnerable-code-not-in-execute-path a skos:Concept ;
+    skos:definition "The product's execution paths cannot reach the vulnerable code." ;
+    skos:inScheme sec:AssessmentJustificationScheme ;
+    skos:prefLabel "vulnerable_code_not_in_execute_path" .
+
+sec:just-vulnerable-code-cannot-be-controlled-by-adversary a skos:Concept ;
+    skos:definition "An adversary cannot control the vulnerable code as used in this product." ;
+    skos:inScheme sec:AssessmentJustificationScheme ;
+    skos:prefLabel "vulnerable_code_cannot_be_controlled_by_adversary" .
+
 sec:just-inline-mitigations-already-exist a skos:Concept ;
     skos:definition "Inline mitigations already exist." ;
     skos:inScheme sec:AssessmentJustificationScheme ;
@@ -376,7 +386,9 @@ sec:AssessmentStatusScheme a skos:ConceptScheme ;
 sec:AssessmentJustificationScheme a skos:ConceptScheme ;
     rdfs:label "Assessment Justification"@en ;
     dcterms:description "VEX justifications for not_affected." ;
-    skos:hasTopConcept sec:just-vulnerable-code-not-present, sec:just-component-not-present, sec:just-inline-mitigations-already-exist .
+    skos:hasTopConcept sec:just-vulnerable-code-not-present, sec:just-component-not-present,
+        sec:just-vulnerable-code-not-in-execute-path, sec:just-vulnerable-code-cannot-be-controlled-by-adversary,
+        sec:just-inline-mitigations-already-exist .
 
 sec:ExposureKindScheme a skos:ConceptScheme ;
     rdfs:label "Exposure Kind"@en ;

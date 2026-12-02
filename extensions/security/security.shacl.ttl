@@ -1,4 +1,6 @@
+@prefix maven: <https://purl.org/packagegraph/ontology/maven#> .
 @prefix pkg: <https://purl.org/packagegraph/ontology/core#> .
+@prefix oci: <https://purl.org/packagegraph/ontology/oci#> .
 @prefix prov: <http://www.w3.org/ns/prov#> .
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
@@ -212,22 +214,236 @@ sec:VulnerabilityAssessmentShape a sh:NodeShape ;
         [ sh:path sec:assessmentMethod ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "An assessment must have exactly one method."@en ],
         [ sh:path sec:assessedAgainstSnapshot ; sh:class pkg:DataSnapshot ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "An assessment must pin exactly one snapshot."@en ],
         [ sh:path sec:assessmentConfidence ; sh:datatype xsd:decimal ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:maxCount 1 ; sh:message "assessmentConfidence must be between 0.0 and 1.0."@en ],
-        [ sh:path sec:assessmentJustification ; sh:maxCount 1 ; sh:in ( sec:just-vulnerable-code-not-present sec:just-component-not-present sec:just-inline-mitigations-already-exist ) ; sh:message "assessmentJustification must be from AssessmentJustificationScheme."@en ],
+        [ sh:path sec:assessmentJustification ; sh:maxCount 1 ; sh:in ( sec:just-vulnerable-code-not-present sec:just-component-not-present sec:just-vulnerable-code-not-in-execute-path sec:just-vulnerable-code-cannot-be-controlled-by-adversary sec:just-inline-mitigations-already-exist ) ; sh:message "assessmentJustification must be from AssessmentJustificationScheme."@en ],
+        [ sh:path sec:impactStatement ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:maxCount 1 ; sh:message "An impact statement must contain explanatory text."@en ],
+        [ sh:path sec:assessmentOccurrence ; sh:maxCount 1 ;
+          sh:or ( [ sh:class pkg:InstalledFile ] [ sh:class pkg:EmbeddedPackage ] [ sh:class oci:LayerPackageInstall ] ) ;
+          sh:message "Use a separate assessment for each file, embedding or image installation being evaluated."@en ],
         [ sh:path sec:exposureKind ; sh:maxCount 1 ; sh:in ( sec:exposure-direct sec:exposure-transitive sec:exposure-bundled sec:exposure-packaged sec:exposure-container-installed ) ; sh:message "exposureKind must be from ExposureKindScheme."@en ],
         [ sh:path sec:evidencePath ; sh:datatype xsd:string ; sh:maxCount 1 ; sh:message "evidencePath must be a single string."@en ] ;
-    sh:targetClass sec:VulnerabilityAssessment .
+    sh:targetClass sec:VulnerabilityAssessment, sec:AttributedAssessment .
 
 sec:VulnerabilityAssessmentJustificationShape a sh:NodeShape ;
-    sh:sparql [ sh:message "not_affected requires a justification; other statuses must not carry one."@en ;
+    sh:sparql [ sh:message "A not_affected assessment requires a justification or an impact statement. A status justification belongs to not_affected."@en ;
             sh:select """
                     PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
                     SELECT $this WHERE {
-                        { $this sec:assessmentStatus sec:status-not-affected . FILTER NOT EXISTS { $this sec:assessmentJustification ?j } }
+                        { $this sec:assessmentStatus sec:status-not-affected .
+                          FILTER NOT EXISTS { $this sec:assessmentJustification ?j }
+                          FILTER NOT EXISTS { $this sec:impactStatement ?statement } }
                         UNION
                         { $this sec:assessmentStatus ?s . FILTER(?s != sec:status-not-affected) . ?this sec:assessmentJustification ?j }
                     }
                 """ ] ;
-    sh:targetClass sec:VulnerabilityAssessment .
+    sh:targetClass sec:VulnerabilityAssessment, sec:AttributedAssessment .
+
+sec:MeasurementContextShape a sh:NodeShape ;
+    sh:targetClass sec:BlastRadiusMeasurement, sec:RangeMatch ;
+    sh:property
+        [ sh:path sec:measurementSnapshot ; sh:nodeKind sh:IRI ; sh:class pkg:DataSnapshot ; sh:minCount 1 ; sh:maxCount 1 ],
+        [ sh:path prov:generatedAtTime ; sh:datatype xsd:dateTime ; sh:minCount 1 ; sh:maxCount 1 ],
+        [ sh:path sec:measurementMethod ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+sec:BlastRadiusMeasurementShape a sh:NodeShape ;
+    sh:targetClass sec:BlastRadiusMeasurement ;
+    sh:property
+        [ sh:path sec:measuredVulnerability ; sh:class sec:Vulnerability ; sh:minCount 1 ; sh:maxCount 1 ],
+        [ sh:path sec:measurementPopulation ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ],
+        [ sh:path sec:dependencyScope ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ],
+        [ sh:path sec:countingUnit ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ],
+        [ sh:path sec:impactCount ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:minCount 1 ; sh:maxCount 1 ],
+        [ sh:path sec:unresolvedCount ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxCount 1 ] .
+
+sec:ClaimProvenanceShape a sh:NodeShape ;
+    sh:targetClass sec:RangeMatch, sec:AttributedAssessment ;
+    sh:property
+        [ sh:path prov:wasAttributedTo ; sh:nodeKind sh:IRI ; sh:minCount 1 ;
+          sh:message "Identify the source or evaluator responsible for this claim."@en ],
+        [ sh:path prov:wasDerivedFrom ; sh:nodeKind sh:BlankNodeOrIRI ; sh:minCount 1 ;
+          sh:message "Link at least one supporting source record or evidence entity."@en ] .
+
+sec:ClaimPackageVersionShape a sh:NodeShape ;
+    sh:class pkg:Package ;
+    sh:not [ sh:class pkg:PackageIdentity ] ;
+    sh:property [ sh:path pkg:hasVersion ; sh:class pkg:Version ; sh:minCount 1 ; sh:maxCount 1 ;
+                  sh:node [ sh:property [ sh:path pkg:versionString ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ] ;
+                  sh:message "A qualified package claim must identify one version resource with one comparable native version string."@en ] .
+
+sec:AttributedAssessmentSubjectShape a sh:NodeShape ;
+    sh:targetClass sec:AttributedAssessment ;
+    sh:property [ sh:path sec:assessmentSubject ; sh:or (
+        [ sh:node sec:ClaimPackageVersionShape ]
+        [ sh:class oci:ImageManifest ] [ sh:class oci:ImageLayer ] [ sh:class oci:ImageIndex ]
+    ) ] ;
+    sh:sparql [
+        sh:message "An occurrence-specific assessment requires an ownership witness for its subject. A final image file must be observed for that manifest and snapshot. A layer install identifies a historical layer."@en ;
+        sh:select """
+            PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
+            PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+            PREFIX oci: <https://purl.org/packagegraph/ontology/oci#>
+            SELECT $this WHERE {
+                $this sec:assessmentSubject ?subject ; sec:assessmentOccurrence ?occ ; sec:assessedAgainstSnapshot ?snapshot .
+                FILTER NOT EXISTS {
+                    ?subject a pkg:Package .
+                    FILTER NOT EXISTS { ?subject a ?type . FILTER(?type IN (oci:ImageManifest, oci:ImageIndex, oci:ImageLayer)) }
+                    { ?occ a pkg:EmbeddedPackage . ?subject (pkg:hasEmbedding|^pkg:embeddingContainer) ?occ . }
+                    UNION
+                    { ?occ a pkg:InstalledFile . ?subject pkg:installsFile ?occ }
+                }
+                FILTER NOT EXISTS {
+                    ?subject a oci:ImageManifest . ?occ a pkg:InstalledFile .
+                    ?inventory a oci:InventoryObservation ; oci:inventoryManifest ?subject ; oci:inventorySnapshot ?snapshot ;
+                               oci:inventoryScope ?scope ; oci:observedFile ?occ .
+                    FILTER(?scope IN (oci:scope-merged-files, oci:scope-nested-archives))
+                }
+                FILTER NOT EXISTS {
+                    ?subject a oci:ImageLayer ; oci:containsFile ?occ . ?occ a pkg:InstalledFile .
+                }
+                FILTER NOT EXISTS {
+                    ?subject a oci:ImageLayer . ?occ a oci:LayerPackageInstall ; oci:layerInstallDescriptor ?descriptor .
+                    ?manifest a oci:ImageManifest ; oci:hasLayerDescriptor ?descriptor . ?descriptor oci:descriptorLayer ?subject .
+                    FILTER NOT EXISTS { ?occ oci:layerInstallImage ?otherImage . FILTER(?otherImage != ?manifest) }
+                    FILTER NOT EXISTS { ?occ oci:layerInstallLayer ?otherLayer . FILTER(?otherLayer != ?subject) }
+                }
+            }
+        """
+    ], [
+        sh:message "An embedding occurrence in a product assessment must identify only its assessed container."@en ;
+        sh:select """
+            PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
+            PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+            SELECT $this WHERE {
+                $this sec:assessmentSubject ?subject ; sec:assessmentOccurrence ?occ .
+                ?occ a pkg:EmbeddedPackage ; (pkg:embeddingContainer|^pkg:hasEmbedding) ?other .
+                FILTER(?other != ?subject)
+            }
+        """
+    ] .
+
+sec:MatchedRangeShape a sh:NodeShape ;
+    sh:property
+        [ sh:path sec:affectsPackageName ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:maxCount 1 ],
+        [ sh:path [ sh:inversePath sec:hasAffectedRange ] ; sh:class sec:Vulnerability ; sh:minCount 1 ; sh:maxCount 1 ;
+          sh:message "A matched range must be attached to one identifiable vulnerability."@en ],
+        [ sh:path sec:affectsPurl ; sh:pattern "^pkg:[a-z][a-z0-9.+-]*/[^?#]+" ; sh:not [ sh:pattern "^pkg:[^?#]*@" ] ;
+          sh:message "A matched range's PURL must be a versionless package identifier."@en ] ;
+    sh:and (
+        [ sh:or ( [ sh:property [ sh:path sec:lowerBound ; sh:maxCount 0 ] ]
+                  [ sh:property [ sh:path sec:lowerBoundInclusive ; sh:minCount 1 ] ] ) ]
+        [ sh:or ( [ sh:property [ sh:path sec:upperBound ; sh:maxCount 0 ] ]
+                  [ sh:property [ sh:path sec:upperBoundInclusive ; sh:minCount 1 ] ] ) ]
+    ) ;
+    sh:or (
+        [ sh:property [ sh:path sec:affectsIdentity ; sh:minCount 1 ] ]
+        [ sh:property [ sh:path sec:affectsPurl ; sh:minCount 1 ] ]
+        [ sh:property [ sh:path sec:affectsPackageName ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ],
+                      [ sh:path sec:affectsEcosystem ; sh:class pkg:Ecosystem ; sh:minCount 1 ] ]
+    ) ;
+    sh:message "A qualified match requires a package key and explicit inclusivity for each canonical bound. Legacy ranges may use their typed events."@en .
+
+sec:MatchedPackageShape a sh:NodeShape ;
+    sh:node sec:ClaimPackageVersionShape ;
+    sh:property [ sh:path pkg:isVersionOf ; sh:class pkg:PackageIdentity ; sh:maxCount 1 ] ;
+    sh:or (
+        [ sh:property [ sh:path pkg:isVersionOf ; sh:minCount 1 ] ]
+        [ sh:property [ sh:path pkg:purl ; sh:datatype xsd:anyURI ; sh:minCount 1 ] ]
+        [ sh:property [ sh:path pkg:packageName ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ] ]
+        [ sh:property [ sh:path maven:groupId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ],
+                      [ sh:path maven:artifactId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ]
+    ) .
+
+sec:RangeMatchShape a sh:NodeShape ;
+    sh:targetClass sec:RangeMatch ;
+    sh:not [ sh:class sec:VulnerabilityAssessment ] ;
+    sh:property
+        [ sh:path sec:matchedRange ; sh:class sec:AffectedRange ; sh:node sec:MatchedRangeShape ; sh:minCount 1 ; sh:maxCount 1 ],
+        [ sh:path sec:matchedPackage ; sh:class pkg:Package ; sh:node sec:MatchedPackageShape ; sh:minCount 1 ; sh:maxCount 1 ],
+        [ sh:path sec:normalizedPackageName ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:maxCount 1 ],
+        [ sh:path sec:assessmentStatus ; sh:maxCount 0 ; sh:message "Record a product disposition on a separate assessment."@en ] ;
+    sh:sparql [
+        sh:message "The claimed ecosystem must be corroborated by the package's ecosystem, distribution or native Maven evidence."@en ;
+        sh:select """
+            PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+            PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
+            PREFIX maven: <https://purl.org/packagegraph/ontology/maven#>
+            PREFIX owl: <http://www.w3.org/2002/07/owl#>
+            PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+            SELECT $this WHERE {
+                $this sec:matchedRange/sec:affectsEcosystem ?eco ; sec:matchedPackage ?p .
+                BIND(EXISTS { ?p a maven:MavenArtifact } ||
+                     EXISTS { ?p (maven:groupId|maven:artifactId) ?part } ||
+                     EXISTS { ?p (pkg:purl|pkg:isVersionOf/pkg:purl) ?u .
+                              FILTER(STRSTARTS(STR(?u), "pkg:maven/")) } AS ?nativeMaven)
+                BIND((?eco = maven:MavenEcosystem ||
+                      EXISTS { ?eco (owl:sameAs|^owl:sameAs|skos:exactMatch|^skos:exactMatch)+ maven:MavenEcosystem }) AS ?mavenScope)
+                OPTIONAL { ?p (pkg:upstreamEcosystem|pkg:isVersionOf/pkg:upstreamEcosystem) ?upstream }
+                OPTIONAL { ?p (pkg:partOfDistribution|pkg:partOfRelease/(^pkg:hasRelease|pkg:partOfDistribution))/
+                              pkg:partOfEcosystem ?distribution }
+                # A distribution package may legitimately identify a separately packaged upstream project.
+                BIND(IF(?nativeMaven, ?upstream, COALESCE(?distribution, ?upstream)) AS ?declared)
+                FILTER((!BOUND(?declared) && !(?nativeMaven && ?mavenScope)) ||
+                       (?nativeMaven && !?mavenScope) ||
+                       (BOUND(?declared) && ?declared != ?eco &&
+                        NOT EXISTS { ?declared (owl:sameAs|^owl:sameAs|skos:exactMatch|^skos:exactMatch)+ ?eco }) ||
+                       (?mavenScope && EXISTS { ?p (pkg:purl|pkg:isVersionOf/pkg:purl) ?u .
+                                                FILTER(!STRSTARTS(STR(?u), "pkg:maven/")) }))
+            }
+        """
+    ], [
+        sh:message "The advisory name must identify the compared package. Supplied Maven coordinates and canonical Maven PURLs must agree with the named group and artifact."@en ;
+        sh:select """
+            PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+            PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
+            PREFIX maven: <https://purl.org/packagegraph/ontology/maven#>
+            PREFIX owl: <http://www.w3.org/2002/07/owl#>
+            PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+            SELECT $this WHERE {
+                $this sec:matchedRange ?range ; sec:matchedPackage ?p .
+                OPTIONAL { ?range sec:affectsPackageName ?sourceName }
+                OPTIONAL { $this sec:normalizedPackageName ?normalized }
+                BIND(STR(COALESCE(?normalized, ?sourceName)) AS ?key)
+                BIND(CONCAT("pkg:maven/", ENCODE_FOR_URI(STRBEFORE(?key, ":")), "/",
+                                          ENCODE_FOR_URI(STRAFTER(?key, ":"))) AS ?expectedPurl)
+                OPTIONAL { ?p maven:groupId ?group }
+                OPTIONAL { ?p maven:artifactId ?artifact }
+                OPTIONAL { ?p (pkg:purl|pkg:isVersionOf/pkg:purl) ?purl .
+                           FILTER(STRSTARTS(STR(?purl), "pkg:maven/"))
+                           BIND(REPLACE(STR(?purl), "[@?#].*$", "") AS ?mavenPurl) }
+                BIND((BOUND(?group) || BOUND(?artifact) || BOUND(?mavenPurl) || EXISTS { ?p a maven:MavenArtifact } ||
+                      EXISTS { ?range sec:affectsEcosystem/(owl:sameAs|^owl:sameAs|skos:exactMatch|^skos:exactMatch)* maven:MavenEcosystem }) AS ?isMaven)
+                FILTER((BOUND(?normalized) && !BOUND(?sourceName)) ||
+                       (BOUND(?sourceName) && (
+                           (?isMaven && (!REGEX(STR(?sourceName), "^[^:]+:[^:]+$") || ?key != STR(?sourceName))) ||
+                           (BOUND(?group) && STR(?group) != STRBEFORE(?key, ":")) ||
+                           (BOUND(?artifact) && STR(?artifact) != STRAFTER(?key, ":")) ||
+                           (BOUND(?mavenPurl) && ?mavenPurl != ?expectedPurl) ||
+                           EXISTS { ?p (pkg:packageName|pkg:isVersionOf/pkg:identityName) ?otherName .
+                                    FILTER(STR(?otherName) != ?key && STR(?otherName) != STR(?sourceName) &&
+                                           !(?isMaven && STR(?otherName) = STRAFTER(?key, ":"))) } ||
+                           ((!BOUND(?group) || !BOUND(?artifact)) && !BOUND(?mavenPurl) &&
+                            NOT EXISTS { ?p (pkg:packageName|pkg:isVersionOf/pkg:identityName) ?nativeName .
+                                         FILTER(STR(?nativeName) = ?key) })
+                       )))
+            }
+        """
+    ] ;
+    sh:sparql [
+        sh:message "The matched package must have the identity, canonical identity PURL and distribution release specified by the range."@en ;
+        sh:select """
+            PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+            PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
+            SELECT $this WHERE {
+                { $this sec:matchedRange/sec:affectsIdentity ?id ; sec:matchedPackage ?package .
+                  FILTER NOT EXISTS { ?package pkg:isVersionOf ?id } }
+                UNION
+                { $this sec:matchedRange/sec:affectsPurl ?purl ; sec:matchedPackage ?package .
+                  FILTER NOT EXISTS { ?package pkg:isVersionOf/pkg:purl ?purl } }
+                UNION
+                { $this sec:matchedRange/sec:affectsRelease ?release ; sec:matchedPackage ?package .
+                  FILTER NOT EXISTS { ?package pkg:partOfRelease ?release } }
+            }
+        """
+    ] .
 
 sec:AffectedRangeNonEmptyShape a sh:NodeShape ;
     sh:sparql [ sh:message "An AffectedRange must carry at least one interval signal (rangeEvent, bounds, affectedVersionString, or limit)."@en ;
@@ -253,4 +469,4 @@ sec:VulnerabilityAssessmentSubjectNotIdentityShape a sh:NodeShape ;
                         FILTER NOT EXISTS { ?s pkg:isVersionOf ?pkg }
                     }
                 """ ] ;
-    sh:targetClass sec:VulnerabilityAssessment .
+    sh:targetClass sec:VulnerabilityAssessment, sec:AttributedAssessment .

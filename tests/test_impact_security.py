@@ -1,0 +1,527 @@
+"""Regression tests for independent, attributable vulnerability claims."""
+
+import unittest
+from pathlib import Path
+
+from pyshacl import validate
+from rdflib import OWL, RDF, SH, XSD, Graph, Literal, Namespace
+
+ROOT = Path(__file__).resolve().parents[1]
+EX = Namespace("https://example.org/security/")
+SEC = Namespace("https://purl.org/packagegraph/ontology/security#")
+PKG = Namespace("https://purl.org/packagegraph/ontology/core#")
+MVN = Namespace("https://purl.org/packagegraph/ontology/maven#")
+PROV = Namespace("http://www.w3.org/ns/prov#")
+PREFIXES = """
+@prefix ex: <https://example.org/security/> .
+@prefix sec: <https://purl.org/packagegraph/ontology/security#> .
+@prefix pkg: <https://purl.org/packagegraph/ontology/core#> .
+@prefix oci: <https://purl.org/packagegraph/ontology/oci#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+"""
+BASE = """
+ex:v a sec:Vulnerability ; rdfs:label "GHSA-example" ; sec:osvId "GHSA-example" .
+ex:snapshot a pkg:DataSnapshot .
+"""
+MEASUREMENT = """
+ex:m a sec:BlastRadiusMeasurement ; sec:measuredVulnerability ex:v ;
+    sec:measurementPopulation ex:fleet ; sec:measurementSnapshot ex:snapshot ;
+    sec:measurementMethod "effective-runtime/v2" ; prov:generatedAtTime "2026-01-02T00:00:00Z"^^xsd:dateTime ;
+    sec:dependencyScope ex:resolved-runtime ; sec:countingUnit pkg:PackageIdentity ;
+    sec:impactCount 3 .
+"""
+MATCH = """
+ex:v sec:hasAffectedRange ex:r .
+ex:id a pkg:PackageIdentity ; pkg:purl "pkg:maven/example/library"^^xsd:anyURI ; pkg:identityName "example:library" .
+ex:p a pkg:Package ; pkg:isVersionOf ex:id ; pkg:packageName "example:library" ; pkg:hasVersion ex:version .
+ex:version a pkg:Version ; pkg:versionString "1.2" .
+ex:r a sec:AffectedRange ; sec:rangeType sec:range-ecosystem ; sec:affectedVersionString "1.2" ;
+    sec:affectsIdentity ex:id ; sec:affectsPurl "pkg:maven/example/library"^^xsd:anyURI .
+ex:match a sec:RangeMatch ; sec:matchedPackage ex:p ; sec:matchedRange ex:r ;
+    sec:measurementSnapshot ex:snapshot ; sec:measurementMethod "maven-comparison/v1" ;
+    prov:generatedAtTime "2026-01-02T00:00:00Z"^^xsd:dateTime ;
+    prov:wasAttributedTo ex:scanner ; prov:wasDerivedFrom ex:advisory .
+"""
+ASSESSMENT = """
+ex:a a sec:AttributedAssessment ; sec:assessmentSubject ex:application ; sec:assessesVulnerability ex:v ;
+    sec:assessmentStatus sec:status-fixed ; sec:assessedAt "2026-01-03T00:00:00Z"^^xsd:dateTime ;
+    sec:assessmentMethod "vendor-review/v1" ; sec:assessedAgainstSnapshot ex:snapshot ;
+    prov:wasAttributedTo ex:vendor ; prov:wasDerivedFrom ex:advisory, ex:buildLog ;
+    sec:assessmentOccurrence ex:copy1 .
+ex:application a pkg:Package ; pkg:installsFile ex:copy1 ;
+    pkg:hasVersion [ a pkg:Version ; pkg:versionString "8.1" ] .
+ex:copy1 a pkg:InstalledFile ; pkg:installedFilePath "/lib/one.jar" .
+"""
+
+
+def data(*parts):
+    return Graph().parse(data=PREFIXES + BASE + "".join(parts), format="turtle")
+
+
+def named_match(name, ecosystem):
+    graph = data(MATCH)
+    graph.remove((EX.r, SEC.affectsIdentity, None))
+    graph.remove((EX.r, SEC.affectsPurl, None))
+    graph.add((EX.r, SEC.affectsPackageName, Literal(name)))
+    graph.add((EX.r, SEC.affectsEcosystem, ecosystem))
+    return graph
+
+
+class SecurityImpactTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.shapes = Graph().parse(ROOT / "extensions/security/security.shacl.ttl")
+        cls.ontology = Graph().parse(ROOT / "extensions/security/security.ttl")
+
+    def check(self, graph, expected=True):
+        conforms, report, message = validate(
+            graph, shacl_graph=self.shapes, ont_graph=self.ontology, inference="rdfs"
+        )
+        self.assertEqual(conforms, expected, message)
+        return set(report.objects(None, SH.resultPath))
+
+    def test_independent_populations_units_and_unmeasured_legacy_count(self):
+        graph = data(
+            MEASUREMENT,
+            """
+            ex:v sec:blastRadius 31 .
+            ex:n a sec:BlastRadiusMeasurement ; sec:measuredVulnerability ex:v ;
+                sec:measurementPopulation ex:registry ; sec:measurementSnapshot ex:snapshot ;
+                sec:measurementMethod "advisory-range/v1" ; prov:generatedAtTime "2026-01-01T00:00:00Z"^^xsd:dateTime ;
+                sec:dependencyScope ex:declared ; sec:countingUnit pkg:Package ; sec:impactCount 8 ; sec:unresolvedCount 2 .
+        """,
+        )
+        self.check(graph)
+        results = graph.query(
+            """
+            SELECT ?population ?unit ?count ?unknown WHERE {
+                ?m a sec:BlastRadiusMeasurement ; sec:measuredVulnerability ex:v ;
+                   sec:measurementPopulation ?population ; sec:countingUnit ?unit ; sec:impactCount ?count .
+                OPTIONAL { ?m sec:unresolvedCount ?unknown }
+            }
+        """,
+            initNs={"sec": SEC, "ex": EX},
+        )
+        self.assertEqual(
+            set(map(tuple, results)),
+            {
+                (EX.fleet, PKG.PackageIdentity, Literal(3), None),
+                (EX.registry, PKG.Package, Literal(8), Literal(2)),
+            },
+        )
+
+    def test_qualified_counts_require_one_value_for_each_dimension(self):
+        for predicate in (
+            SEC.measuredVulnerability,
+            SEC.measurementPopulation,
+            SEC.measurementSnapshot,
+            SEC.measurementMethod,
+            PROV.generatedAtTime,
+            SEC.dependencyScope,
+            SEC.countingUnit,
+            SEC.impactCount,
+        ):
+            with self.subTest(predicate=predicate):
+                graph = data(MEASUREMENT)
+                graph.remove((EX.m, predicate, None))
+                self.assertIn(predicate, self.check(graph, expected=False))
+
+    def test_qualified_count_rejects_conflicting_units_literals_and_negative_counts(
+        self,
+    ):
+        for predicate, value in (
+            (SEC.countingUnit, PKG.Package),
+            (SEC.measurementPopulation, Literal("fleet")),
+            (SEC.impactCount, Literal(-1)),
+            (SEC.unresolvedCount, Literal(-2)),
+        ):
+            with self.subTest(predicate=predicate):
+                graph = data(MEASUREMENT)
+                graph.add((EX.m, predicate, value))
+                self.assertIn(predicate, self.check(graph, expected=False))
+
+    def test_qualified_range_respects_each_supplied_package_and_release_key(self):
+        for predicate, value in (
+            (SEC.affectsIdentity, EX.unrelated),
+            (SEC.affectsPurl, Literal("pkg:maven/other/library", datatype=XSD.anyURI)),
+            (SEC.affectsRelease, EX.otherRelease),
+        ):
+            with self.subTest(predicate=predicate):
+                graph = data(MATCH)
+                graph.set((EX.r, predicate, value))
+                self.check(graph, expected=False)
+
+    def test_another_packages_matching_identity_and_release_cannot_qualify_the_target(
+        self,
+    ):
+        graph = data(
+            MATCH,
+            """
+            ex:anotherPackage a pkg:Package ; pkg:isVersionOf ex:id ; pkg:partOfRelease ex:requiredRelease .
+            ex:r sec:affectsRelease ex:requiredRelease .
+        """,
+        )
+        graph.set((EX.p, PKG.isVersionOf, EX.unrelated))
+        self.check(graph, expected=False)
+        graph.add((EX.p, PKG.isVersionOf, EX.id))
+        graph.add((EX.p, PKG.partOfRelease, EX.requiredRelease))
+        self.check(graph, expected=False)
+        graph.remove((EX.p, PKG.isVersionOf, EX.unrelated))
+        self.check(graph)
+
+    def test_observation_requires_bound_semantics_but_accepts_discrete_legacy_events(
+        self,
+    ):
+        graph = data(MATCH)
+        graph.remove((EX.r, SEC.affectedVersionString, None))
+        graph.add((EX.r, SEC.upperBound, Literal("2")))
+        self.check(graph, expected=False)
+        graph.add((EX.r, SEC.upperBoundInclusive, Literal(False)))
+        self.check(graph)
+        graph.remove((EX.r, SEC.upperBound, None))
+        graph.remove((EX.r, SEC.upperBoundInclusive, None))
+        graph.add((EX.r, SEC.hasRangeEvent, EX.event))
+        graph.add((EX.event, RDF.type, SEC.RangeEvent))
+        graph.add((EX.event, SEC.eventType, SEC["event-fixed"]))
+        graph.add((EX.event, SEC.eventVersion, Literal("2")))
+        self.check(graph)
+
+    def test_active_range_requires_identity_or_purl_or_ecosystem_and_name(self):
+        graph = data(MATCH)
+        graph.remove((EX.r, SEC.affectsIdentity, None))
+        graph.remove((EX.r, SEC.affectsPurl, None))
+        graph.add((EX.r, SEC.affectsPackageName, Literal("example:library")))
+        self.check(graph, expected=False)
+        graph.add((EX.r, SEC.affectsEcosystem, EX.maven))
+        graph.add((EX.id, PKG.upstreamEcosystem, EX.maven))
+        graph.add((EX.maven, OWL.sameAs, MVN.MavenEcosystem))
+        self.check(graph)
+        graph.remove((EX.v, SEC.hasAffectedRange, EX.r))
+        self.check(graph, expected=False)
+
+    def test_wrong_native_name_fails_even_when_the_ecosystem_matches(self):
+        graph = named_match("unrelated:artifact", MVN.MavenEcosystem)
+        graph.add((EX.id, PKG.upstreamEcosystem, MVN.MavenEcosystem))
+        self.check(graph, expected=False)
+
+    def test_correct_native_name_in_the_wrong_ecosystem_fails(self):
+        graph = named_match("example:library", EX.pypi)
+        graph.add((EX.id, PKG.upstreamEcosystem, MVN.MavenEcosystem))
+        self.check(graph, expected=False)
+        # A second claim on the package cannot erase contrary Maven metadata.
+        graph.add((EX.p, PKG.upstreamEcosystem, EX.pypi))
+        self.check(graph, expected=False)
+
+    def test_maven_group_and_artifact_must_agree_with_supplemental_names(self):
+        graph = named_match("example:library", MVN.MavenEcosystem)
+        graph.remove((EX.p, PKG.isVersionOf, None))
+        graph.remove((EX.p, PKG.packageName, None))
+        graph.add((EX.p, RDF.type, MVN.MavenArtifact))
+        graph.add((EX.p, MVN.groupId, Literal("example")))
+        graph.add((EX.p, MVN.artifactId, Literal("library")))
+        self.check(graph)
+        graph.add((EX.p, PKG.packageName, Literal("example:library")))
+        graph.set((EX.p, MVN.groupId, Literal("another")))
+        self.check(graph, expected=False)
+
+    def test_native_purl_conflict_cannot_be_hidden_by_a_display_name(self):
+        graph = named_match("example:library", MVN.MavenEcosystem)
+        self.check(graph)
+        graph.set(
+            (EX.id, PKG.purl, Literal("pkg:maven/other/library", datatype=XSD.anyURI))
+        )
+        self.check(graph, expected=False)
+
+    def test_a_maven_artifact_id_alone_does_not_identify_its_group(self):
+        graph = named_match("library", MVN.MavenEcosystem)
+        graph.remove((EX.id, PKG.purl, None))
+        graph.set((EX.id, PKG.identityName, Literal("library")))
+        graph.set((EX.p, PKG.packageName, Literal("library")))
+        graph.add((EX.id, PKG.upstreamEcosystem, MVN.MavenEcosystem))
+        self.check(graph, expected=False)
+        graph.set((EX.r, SEC.affectsPackageName, Literal("example:library")))
+        graph.set((EX.id, PKG.identityName, Literal("example:library")))
+        self.check(graph)
+        graph.add((EX.p, MVN.groupId, Literal("other")))
+        self.check(graph, expected=False)
+
+    def test_name_witnesses_cannot_disagree_with_each_other(self):
+        graph = named_match("native", EX.ecosystem)
+        graph.remove((EX.id, PKG.purl, None))
+        graph.add((EX.id, PKG.upstreamEcosystem, EX.ecosystem))
+        graph.set((EX.p, PKG.packageName, Literal("native")))
+        graph.set((EX.id, PKG.identityName, Literal("unrelated")))
+        self.check(graph, expected=False)
+        graph.set((EX.id, PKG.identityName, Literal("native")))
+        self.check(graph)
+
+        graph = named_match("example:library", MVN.MavenEcosystem)
+        graph.set((EX.p, PKG.packageName, Literal("unrelated:library")))
+        self.check(graph, expected=False)
+        graph.set((EX.p, PKG.packageName, Literal("library")))
+        self.check(graph)
+
+    def test_non_maven_names_need_an_ecosystem_and_can_cite_evaluated_normalization(
+        self,
+    ):
+        graph = named_match("my_project", EX.pypi)
+        graph.remove((EX.id, PKG.purl, None))
+        graph.set((EX.id, PKG.identityName, Literal("my_project")))
+        graph.set((EX.p, PKG.packageName, Literal("my_project")))
+        self.check(graph, expected=False)
+        graph.add((EX.p, PKG.partOfRelease, EX.release))
+        graph.add((EX.distribution, PKG.hasRelease, EX.release))
+        graph.add((EX.distribution, PKG.partOfEcosystem, EX.pypi))
+        self.check(graph)
+        graph.set((EX.id, PKG.identityName, Literal("my-project")))
+        graph.set((EX.p, PKG.packageName, Literal("my-project")))
+        self.check(graph, expected=False)
+        graph.add((EX.match, SEC.normalizedPackageName, Literal("my-project")))
+        self.check(graph)
+        graph.set((EX.match, SEC.normalizedPackageName, Literal("different")))
+        self.check(graph, expected=False)
+
+    def test_native_distribution_range_can_cover_a_repackaged_upstream(self):
+        graph = named_match("bridge", EX.rpm)
+        graph.set(
+            (EX.id, PKG.purl, Literal("pkg:rpm/suse/bridge", datatype=XSD.anyURI))
+        )
+        graph.set((EX.id, PKG.identityName, Literal("bridge")))
+        graph.set((EX.p, PKG.packageName, Literal("bridge")))
+        graph.add((EX.p, PKG.partOfDistribution, EX.suse))
+        graph.add((EX.suse, PKG.partOfEcosystem, EX.rpm))
+        graph.add((EX.id, PKG.upstreamEcosystem, MVN.MavenEcosystem))
+        self.check(graph)
+        graph.set((EX.r, SEC.affectsEcosystem, MVN.MavenEcosystem))
+        self.check(graph, expected=False)
+
+    def test_match_requires_comparable_version_and_provenance(self):
+        for subject, predicate in (
+            (EX.version, PKG.versionString),
+            (EX.match, SEC.measurementMethod),
+            (EX.match, PROV.wasAttributedTo),
+            (EX.match, PROV.wasDerivedFrom),
+        ):
+            with self.subTest(predicate=predicate):
+                graph = data(MATCH)
+                graph.remove((subject, predicate, None))
+                self.check(graph, expected=False)
+
+    def test_identical_upstream_version_strings_cannot_hide_ambiguous_builds(self):
+        rpm = Namespace("https://purl.org/packagegraph/ontology/rpm#")
+        for claim, subject in ((MATCH, EX.p), (ASSESSMENT, EX.application)):
+            graph = data(claim)
+            version = graph.value(subject, PKG.hasVersion)
+            graph.add((version, rpm.release, Literal("1")))
+            graph.add((EX.rebuilt, RDF.type, PKG.Version))
+            graph.add(
+                (EX.rebuilt, PKG.versionString, graph.value(version, PKG.versionString))
+            )
+            graph.add((EX.rebuilt, rpm.release, Literal("2")))
+            graph.add((subject, PKG.hasVersion, EX.rebuilt))
+            with self.subTest(subject=subject):
+                self.check(graph, expected=False)
+                graph.remove((subject, PKG.hasVersion, version))
+                self.check(graph)
+
+    def test_raw_partial_range_survives_without_a_positive_match(self):
+        self.check(
+            data("""
+            ex:v sec:hasAffectedRange ex:r ; sec:blastRadius 4 .
+            ex:r a sec:AffectedRange ; sec:rangeType sec:range-ecosystem ; sec:upperBound "3" .
+        """)
+        )
+
+    def test_attributed_disagreements_keep_author_evidence_and_copy(self):
+        graph = data(
+            MATCH,
+            ASSESSMENT,
+            """
+            ex:b a sec:AttributedAssessment ; sec:assessmentSubject ex:application ; sec:assessesVulnerability ex:v ;
+                sec:assessmentStatus sec:status-affected ; sec:assessedAt "2026-01-03T00:00:00Z"^^xsd:dateTime ;
+                sec:assessmentMethod "scanner/v3" ; sec:assessedAgainstSnapshot ex:snapshot ;
+                prov:wasAttributedTo ex:scanner ; prov:wasDerivedFrom ex:match ; sec:assessmentOccurrence ex:copy2 .
+            ex:copy2 a pkg:InstalledFile ; pkg:installedFilePath "/lib/two.jar" .
+            ex:application pkg:installsFile ex:copy2 .
+        """,
+        )
+        self.check(graph)
+        results = graph.query(
+            """
+            SELECT ?status ?copy ?author ?source WHERE {
+                ?a a sec:AttributedAssessment ; sec:assessmentSubject ex:application ;
+                   sec:assessmentStatus ?status ; sec:assessmentOccurrence ?copy ;
+                   prov:wasAttributedTo ?author ; prov:wasDerivedFrom ?source .
+            }
+        """,
+            initNs={"sec": SEC, "ex": EX, "prov": PROV},
+        )
+        self.assertEqual(
+            set(map(tuple, results)),
+            {
+                (SEC["status-fixed"], EX.copy1, EX.vendor, EX.advisory),
+                (SEC["status-fixed"], EX.copy1, EX.vendor, EX.buildLog),
+                (SEC["status-affected"], EX.copy2, EX.scanner, EX.match),
+            },
+        )
+        # Independent issuers can disagree about the very same physical copy.
+        graph.set((EX.b, SEC.assessmentOccurrence, EX.copy1))
+        self.check(graph)
+        assertions = set(graph.subjects(SEC.assessmentOccurrence, EX.copy1))
+        self.assertEqual(
+            {
+                (
+                    graph.value(a, PROV.wasAttributedTo),
+                    graph.value(a, SEC.assessmentStatus),
+                )
+                for a in assertions
+            },
+            {
+                (EX.vendor, SEC["status-fixed"]),
+                (EX.scanner, SEC["status-affected"]),
+            },
+        )
+
+    def test_strict_assessment_requires_sources_and_issuer_legacy_can_omit_them(self):
+        for predicate in (
+            PROV.wasDerivedFrom,
+            PROV.wasAttributedTo,
+            SEC.assessmentStatus,
+        ):
+            with self.subTest(predicate=predicate):
+                graph = data(ASSESSMENT)
+                graph.remove((EX.a, predicate, None))
+                self.assertIn(predicate, self.check(graph, expected=False))
+        graph = data(ASSESSMENT)
+        graph.set((EX.a, RDF.type, SEC.VulnerabilityAssessment))
+        graph.remove((EX.a, PROV.wasAttributedTo, None))
+        graph.remove((EX.a, PROV.wasDerivedFrom, None))
+        graph.remove((EX.a, SEC.assessmentOccurrence, None))
+        self.check(graph)
+
+    def test_qualified_type_alone_validates_the_base_assessment_in_standalone_shacl(
+        self,
+    ):
+        graph = data(
+            "ex:a a sec:AttributedAssessment ; prov:wasDerivedFrom ex:source ; prov:wasAttributedTo ex:vendor ."
+        )
+        conforms, report, _ = validate(graph, shacl_graph=self.shapes)
+        self.assertFalse(conforms)
+        self.assertIn(SEC.assessmentSubject, set(report.objects(None, SH.resultPath)))
+
+    def test_subpackage_embedding_must_belong_to_the_assessed_package(self):
+        graph = data(
+            ASSESSMENT,
+            """
+            ex:e a pkg:EmbeddedPackage ; pkg:embeddingContainer ex:docsRPM .
+            ex:docsRPM a pkg:Package ; pkg:hasVersion [ a pkg:Version ; pkg:versionString "1.4" ] .
+        """,
+        )
+        graph.set((EX.a, SEC.assessmentOccurrence, EX.e))
+        self.check(graph, expected=False)
+        graph.set((EX.a, SEC.assessmentSubject, EX.docsRPM))
+        self.check(graph)
+        graph.add((EX.application, PKG.hasEmbedding, EX.e))
+        self.check(graph, expected=False)
+        graph.remove((EX.e, PKG.embeddingContainer, EX.docsRPM))
+        graph.set((EX.a, SEC.assessmentSubject, EX.application))
+        self.check(graph)
+
+    def test_file_in_another_manifest_snapshot_or_old_layer_cannot_witness_an_image_verdict(
+        self,
+    ):
+        oci = Namespace("https://purl.org/packagegraph/ontology/oci#")
+        graph = data(
+            ASSESSMENT,
+            """
+            ex:image a oci:ImageManifest ; oci:hasLayer ex:layer .
+            ex:otherImage a oci:ImageManifest .
+            ex:layer a oci:ImageLayer ; oci:containsFile ex:copy1 .
+            ex:inv a oci:InventoryObservation ; oci:inventoryManifest ex:otherImage ;
+                   oci:inventorySnapshot ex:snapshot ; oci:inventoryScope oci:scope-merged-files ; oci:observedFile ex:copy1 .
+        """,
+        )
+        graph.set((EX.a, SEC.assessmentSubject, EX.image))
+        self.check(graph, expected=False)
+        graph.set((EX.inv, oci.inventoryManifest, EX.image))
+        graph.set((EX.inv, oci.inventorySnapshot, EX.otherSnapshot))
+        self.check(graph, expected=False)
+        graph.set((EX.inv, oci.inventorySnapshot, EX.snapshot))
+        self.check(graph)
+        graph.add((EX["index"], RDF.type, oci.ImageIndex))
+        graph.add((EX["index"], oci.hasManifest, EX.image))
+        graph.set((EX.a, SEC.assessmentSubject, EX["index"]))
+        self.check(graph, expected=False)
+        graph.remove((EX.a, SEC.assessmentOccurrence, None))
+        self.check(graph)
+
+    def test_historical_install_can_be_assessed_on_its_layer(self):
+        oci = Namespace("https://purl.org/packagegraph/ontology/oci#")
+        graph = data(
+            ASSESSMENT,
+            """
+            ex:image a oci:ImageManifest ; oci:hasLayerDescriptor ex:d .
+            ex:layer a oci:ImageLayer . ex:otherLayer a oci:ImageLayer .
+            ex:d a oci:LayerDescriptor ; oci:descriptorLayer ex:layer .
+            ex:install a oci:LayerPackageInstall ; oci:layerInstallImage ex:image ;
+                       oci:layerInstallDescriptor ex:d ; oci:layerInstallPackage ex:application .
+        """,
+        )
+        graph.set((EX.a, SEC.assessmentOccurrence, EX.install))
+        graph.set((EX.a, SEC.assessmentSubject, EX.otherLayer))
+        self.check(graph, expected=False)
+        graph.set((EX.a, SEC.assessmentSubject, EX.layer))
+        self.check(graph)
+        graph.set((EX.install, oci.layerInstallImage, EX.otherImage))
+        self.check(graph, expected=False)
+        graph.set((EX.install, oci.layerInstallImage, EX.image))
+        graph.set((EX.install, oci.layerInstallLayer, EX.otherLayer))
+        self.check(graph, expected=False)
+        graph.remove((EX.install, oci.layerInstallLayer, None))
+        graph.set((EX.a, SEC.assessmentSubject, EX.image))
+        self.check(graph, expected=False)
+
+    def test_range_match_cannot_double_as_a_product_verdict(self):
+        graph = data(
+            MATCH,
+            """
+            ex:match a sec:VulnerabilityAssessment ; sec:assessmentSubject ex:p ; sec:assessesVulnerability ex:v ;
+                sec:assessmentStatus sec:status-affected ; sec:assessedAt "2026-01-02T00:00:00Z"^^xsd:dateTime ;
+                sec:assessmentMethod "scanner/v1" ; sec:assessedAgainstSnapshot ex:snapshot .
+        """,
+        )
+        self.check(graph, expected=False)
+
+    def test_openvex_not_affected_accepts_execution_path_reason_or_impact_statement(
+        self,
+    ):
+        for predicate, value in (
+            (
+                SEC.assessmentJustification,
+                SEC["just-vulnerable-code-not-in-execute-path"],
+            ),
+            (
+                SEC.assessmentJustification,
+                SEC["just-vulnerable-code-cannot-be-controlled-by-adversary"],
+            ),
+            (
+                SEC.impactStatement,
+                Literal(
+                    "The deployed configuration keeps the affected path unreachable."
+                ),
+            ),
+        ):
+            with self.subTest(predicate=predicate, value=value):
+                graph = data(ASSESSMENT)
+                graph.set((EX.a, SEC.assessmentStatus, SEC["status-not-affected"]))
+                graph.add((EX.a, predicate, value))
+                self.check(graph)
+        graph = data(ASSESSMENT)
+        graph.set((EX.a, SEC.assessmentStatus, SEC["status-not-affected"]))
+        self.check(graph, expected=False)
+
+
+if __name__ == "__main__":
+    unittest.main()
