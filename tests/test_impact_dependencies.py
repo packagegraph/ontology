@@ -8,8 +8,8 @@ from tempfile import TemporaryDirectory
 
 from owlrl import DeductiveClosure, OWLRL_Semantics
 from pyshacl import validate
-from rdflib import RDF, RDFS, BNode, Graph, Literal, Namespace
-from rdflib.namespace import PROV, SH
+from rdflib import RDF, RDFS, XSD, BNode, Graph, Literal, Namespace
+from rdflib.namespace import OWL, PROV, SH
 
 from packagegraph.resolutions import connectivity_errors
 from scripts.fix_ecosystem_patterns import fix_module
@@ -37,6 +37,15 @@ RESOLUTION = """
         p:resolvedAgainstSnapshot ex:snapshot ; p:resolvedByMethod "resolver/1" ;
         p:hasResolvedEdge ex:edge .
     ex:edge a p:ResolvedDependency ; p:resolvedFrom ex:app ; p:resolvedTo ex:lib .
+"""
+CLAIM = """
+    ex:claim a p:PackageCorrespondence ; p:correspondenceTarget ex:id ;
+        p:claimKind "provides" ; p:correspondenceAssessedAt "2026-12-02T00:00:00Z"^^xsd:dateTime .
+"""
+QUALIFICATION = """
+    ex:claim a p:QualifiedPackageCorrespondence ; p:correspondenceVersion "1" ;
+        p:correspondenceMethod "RPM metadata" ; p:correspondenceEvidence "mvn(example:lib) = 1" ;
+        p:correspondenceSnapshot ex:snapshot .
 """
 
 
@@ -389,6 +398,109 @@ class ImpactEvidenceShapes(unittest.TestCase):
             data.serialize(destination=path)
             with redirect_stdout(StringIO()):
                 self.assertTrue(run_test(case))
+
+    def test_legacy_correspondence_ownership_and_qualified_claims(self):
+        graph = dataset(CLAIM)
+        self.check(graph)
+        graph.add((EX.app, PKG.packagesUpstream, EX.claim))
+        graph.add((EX.lib, PKG.packagesUpstream, EX.claim))
+        self.check(graph)
+        graph += dataset(QUALIFICATION)
+        self.check(graph, False, EX.claim)
+        graph.remove((None, PKG.packagesUpstream, EX.claim))
+        self.check(graph, False, EX.claim)
+        graph.add((EX.app, PKG.packagesUpstream, EX.claim))
+        self.check(graph)
+        for field in (
+            PKG.correspondenceVersion,
+            PKG.correspondenceEvidence,
+            PKG.correspondenceMethod,
+            PKG.correspondenceSnapshot,
+        ):
+            with self.subTest(field=field):
+                missing = graph - Graph().add(
+                    (EX.claim, field, graph.value(EX.claim, field))
+                )
+                self.check(missing, False, EX.claim)
+        graph.set((EX.claim, PKG.claimKind, Literal("guessed")))
+        self.check(graph, False, EX.claim)
+
+    def test_an_rpm_version_cannot_identify_two_releases_or_epochs(self):
+        rpm = Namespace("https://purl.org/packagegraph/ontology/rpm#")
+        shapes = Graph().parse(ROOT / "ecosystems/rpm/rpm.shacl.ttl")
+        graph = Graph()
+        for field, first, second in (
+            (rpm.release, Literal("1.el8"), Literal("2.el8")),
+            (rpm.epoch, Literal(0, datatype=XSD.int), Literal(1, datatype=XSD.int)),
+        ):
+            with self.subTest(field=field):
+                graph.add((EX.buildVersion, field, first))
+                self.assertTrue(validate(graph, shacl_graph=shapes)[0])
+                graph.add((EX.buildVersion, field, second))
+                self.assertFalse(validate(graph, shacl_graph=shapes)[0])
+                graph.remove((EX.buildVersion, field, second))
+
+    def test_qualified_correspondence_identifies_one_rpm_build_with_a_shared_upstream_version(
+        self,
+    ):
+        graph = dataset(
+            CLAIM
+            + """
+            @prefix rpm: <https://purl.org/packagegraph/ontology/rpm#> .
+            ex:rpm a p:Package, rpm:BinaryRPM ; p:packageName "lib" ;
+                p:packagesUpstream ex:claim ; p:hasVersion ex:first, ex:second .
+            ex:first a p:Version ; p:versionString "1" ; rpm:release "1.el8" .
+            ex:second a p:Version ; p:versionString "1" ; rpm:release "2.el8" .
+        """
+        )
+        self.check(graph)
+        graph += dataset(QUALIFICATION)
+        self.check(graph, False, EX.claim)
+        graph.remove((EX.rpm, PKG.hasVersion, EX.second))
+        self.check(graph)
+
+    def test_qualified_provider_claim_does_not_entail_package_identity_or_containment(
+        self,
+    ):
+        graph = (
+            dataset(
+                CLAIM
+                + QUALIFICATION
+                + """
+            ex:app p:packagesUpstream ex:claim ; p:providesCapability ex:cap .
+            ex:cap a p:Capability ; p:capabilityName "mvn(example:lib)" ;
+                rdfs:label "Maven capability" ; p:capabilityPurl "pkg:maven/example/lib@1"^^xsd:anyURI .
+        """
+            )
+            + self.schema
+        )
+        DeductiveClosure(OWLRL_Semantics).expand(graph)
+        for p in (OWL.sameAs, PKG.isVersionOf, PKG.embedsPackage, PKG.dependsOn):
+            self.assertNotIn((EX.app, p, EX.id), graph)
+        self.assertNotIn((EX.cap, RDF.type, PKG.PackageIdentity), graph)
+
+    def test_embedding_identifies_one_container_and_one_target_using_either_direction(
+        self,
+    ):
+        graph = dataset("ex:x a p:EmbeddedPackage ; p:embeddingTarget ex:id .")
+        self.check(graph, False, EX.x)
+        graph.add((EX.x, PKG.embeddingContainer, EX.app))
+        self.check(graph)
+        graph.remove((EX.x, PKG.embeddingContainer, EX.app))
+        graph.add((EX.app, PKG.hasEmbedding, EX.x))
+        self.check(graph)
+        graph.add((EX.x, PKG.embeddingContainer, EX.app))
+        self.check(graph)
+        for predicate, obj in [
+            (PKG.embeddingContainer, EX.lib),
+            (PKG.embeddingTarget, EX.lib),
+        ]:
+            graph.add((EX.x, predicate, obj))
+            self.check(graph, False, EX.x)
+            graph.remove((EX.x, predicate, obj))
+        graph.add((EX.x, PKG.embeddingPath, Literal("one.jar")))
+        graph.add((EX.x, PKG.embeddingPath, Literal("two.jar")))
+        self.check(graph, False, EX.x)
 
 
 if __name__ == "__main__":

@@ -205,7 +205,7 @@ dcterms:title a owl:AnnotationProperty ;
 
 :capabilityPurl a owl:DatatypeProperty ;
     rdfs:label "capability PURL"@en ;
-    IAO:0000115 "Canonical PURL (pkg:maven/..., pkg:oci/...) that this versioned capability resolves to."@en ;
+    IAO:0000115 "Package URL advertised by a capability. It identifies the coordinate claimed by the provider. Establishing the contents or provenance of the provider requires independent evidence."@en ;
     rdfs:comment "PURL bridge for a capability"@en ;
     rdfs:domain :Capability ;
     rdfs:isDefinedBy : ;
@@ -1742,7 +1742,8 @@ xsd:date a rdfs:Datatype .
     rdfs:comment "A package embeds another package (shaded, uber-jar, vendored, static-link)"@en ;
     rdfs:domain :Package ;
     rdfs:isDefinedBy : ;
-    rdfs:range :PackageEntity .
+    rdfs:range :PackageEntity ;
+    owl:propertyChainAxiom ( :hasEmbedding :embeddingTarget ) .
 
 :embeddedAs a owl:DatatypeProperty ;
     owl:deprecated true ;
@@ -1900,6 +1901,12 @@ xsd:date a rdfs:Datatype .
     rdfs:isDefinedBy : ;
     rdfs:subClassOf owl:Thing .
 
+:QualifiedPackageCorrespondence a owl:Class ;
+    rdfs:label "qualified package correspondence"@en ;
+    IAO:0000115 "A claim owned by one concrete package documenting an upstream version, the kind of relationship, its evidence, the assessment method and its source snapshot. Its evidential force is limited to its claim kind. A version advertised by a provides capability remains a provider claim. Artifact contents and downstream security dispositions require their own evidence."@en ;
+    rdfs:isDefinedBy : ;
+    rdfs:subClassOf :PackageCorrespondence .
+
 :packagesUpstream a owl:ObjectProperty ;
     rdfs:label "packages upstream"@en ;
     IAO:0000115 "Links a concrete Package to a correspondence claim about its upstream packaging."@en ;
@@ -1934,7 +1941,7 @@ xsd:date a rdfs:Datatype .
 
 :correspondenceVersion a owl:DatatypeProperty ;
     rdfs:label "correspondence version"@en ;
-    IAO:0000115 "Version string of the upstream target."@en ;
+    IAO:0000115 "Upstream version claimed for this relationship. For a provides claim this is the advertised capability version."@en ;
     rdfs:comment "Version of the upstream target"@en ;
     rdfs:domain :PackageCorrespondence ;
     rdfs:isDefinedBy : ;
@@ -2004,7 +2011,8 @@ xsd:date a rdfs:Datatype .
     rdfs:comment "Container has a reified embedding"@en ;
     rdfs:domain :Package ;
     rdfs:isDefinedBy : ;
-    rdfs:range :EmbeddedPackage .
+    rdfs:range :EmbeddedPackage ;
+    owl:inverseOf :embeddingContainer .
 
 : a owl:Ontology ;
     rdfs:label "Package Management Core Ontology"@en ;

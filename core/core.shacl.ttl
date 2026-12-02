@@ -69,10 +69,30 @@ pkg:CapabilityVersionShape a sh:NodeShape ;
     sh:targetClass pkg:Capability .
 
 pkg:PackageCorrespondenceShape a sh:NodeShape ;
-    sh:property [ sh:class pkg:PackageIdentity ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A correspondence must have exactly one target PackageIdentity."@en ; sh:path pkg:correspondenceTarget ],
-        [ sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A correspondence must have exactly one claimKind."@en ; sh:path pkg:claimKind ],
-        [ sh:datatype xsd:dateTime ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A correspondence must have exactly one assessedAt timestamp."@en ; sh:path pkg:correspondenceAssessedAt ] ;
-    sh:targetClass pkg:PackageCorrespondence .
+    sh:targetClass pkg:PackageCorrespondence ;
+    sh:targetObjectsOf pkg:packagesUpstream ;
+    sh:targetSubjectsOf pkg:correspondenceTarget, pkg:claimKind ;
+    sh:property [ sh:path [ sh:inversePath pkg:packagesUpstream ] ; sh:class pkg:Package ],
+        [ sh:path pkg:correspondenceTarget ; sh:class pkg:PackageIdentity ; sh:not [ sh:class pkg:Capability ] ; sh:minCount 1 ; sh:maxCount 1 ;
+            sh:message "A correspondence must target exactly one upstream package identity."@en ],
+        [ sh:path pkg:claimKind ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ],
+        [ sh:path pkg:correspondenceAssessedAt ; sh:datatype xsd:dateTime ; sh:minCount 1 ; sh:maxCount 1 ],
+        [ sh:path pkg:correspondenceVersion ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:maxCount 1 ],
+        [ sh:path pkg:correspondenceMethod ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:maxCount 1 ],
+        [ sh:path pkg:correspondenceEvidence ; sh:datatype xsd:string ; sh:pattern "\\S" ],
+        [ sh:path pkg:correspondenceSnapshot ; sh:class pkg:DataSnapshot ; sh:maxCount 1 ] .
+
+pkg:QualifiedPackageCorrespondenceShape a sh:NodeShape ;
+    sh:targetClass pkg:QualifiedPackageCorrespondence ;
+    sh:node pkg:PackageCorrespondenceShape ;
+    sh:property [ sh:path [ sh:inversePath pkg:packagesUpstream ] ; sh:minCount 1 ; sh:maxCount 1 ;
+            sh:node pkg:ResolvedPackageVersionShape ;
+            sh:message "A qualified correspondence must belong to one concrete package with exactly one version."@en ],
+        [ sh:path pkg:claimKind ; sh:in ( "provides" "bundles" "rebuildOfCandidate" "analogousRole" ) ],
+        [ sh:path pkg:correspondenceVersion ; sh:minCount 1 ],
+        [ sh:path pkg:correspondenceEvidence ; sh:minCount 1 ],
+        [ sh:path pkg:correspondenceMethod ; sh:minCount 1 ],
+        [ sh:path pkg:correspondenceSnapshot ; sh:minCount 1 ] .
 
 pkg:ChecksumShape a sh:NodeShape ;
     sh:property [ sh:datatype xsd:string ;
@@ -770,6 +790,17 @@ pkg:ScopedDependencyResolutionShape a sh:NodeShape ;
                 }
             }"""
     ] .
+
+pkg:EmbeddedPackageShape a sh:NodeShape ;
+    sh:targetClass pkg:EmbeddedPackage ;
+    sh:targetObjectsOf pkg:hasEmbedding ;
+    sh:targetSubjectsOf pkg:embeddingContainer, pkg:embeddingTarget, pkg:embeddingKind, pkg:embeddingPath ;
+    sh:property [ sh:path [ sh:alternativePath ( pkg:embeddingContainer [ sh:inversePath pkg:hasEmbedding ] ) ] ;
+            sh:class pkg:Package ; sh:minCount 1 ; sh:maxCount 1 ;
+            sh:message "Each embedding identifies one container across both directions of the containment link."@en ],
+        [ sh:path pkg:embeddingTarget ; sh:class pkg:PackageEntity ; sh:minCount 1 ; sh:maxCount 1 ],
+        [ sh:path pkg:embeddingKind ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:maxCount 1 ],
+        [ sh:path pkg:embeddingPath ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:maxCount 1 ] .
 
 pkg:InstalledFileBridgeShape a sh:NodeShape ;
     sh:property [ sh:datatype xsd:string ; sh:maxCount 1 ; sh:message "installedFilePath must be at most one."@en ; sh:path pkg:installedFilePath ],
