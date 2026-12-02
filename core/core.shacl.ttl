@@ -71,7 +71,7 @@ pkg:CapabilityVersionShape a sh:NodeShape ;
 pkg:PackageCorrespondenceShape a sh:NodeShape ;
     sh:property [ sh:class pkg:PackageIdentity ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A correspondence must have exactly one target PackageIdentity."@en ; sh:path pkg:correspondenceTarget ],
         [ sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A correspondence must have exactly one claimKind."@en ; sh:path pkg:claimKind ],
-        [ sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A correspondence must have exactly one assessedAt timestamp."@en ; sh:path pkg:assessedAt ] ;
+        [ sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A correspondence must have exactly one assessedAt timestamp."@en ; sh:path pkg:correspondenceAssessedAt ] ;
     sh:targetClass pkg:PackageCorrespondence .
 
 pkg:ChecksumShape a sh:NodeShape ;
@@ -432,14 +432,24 @@ pkg:UpstreamProjectShape a sh:NodeShape ;
 pkg:VersionConstraintShape a sh:NodeShape ;
     sh:property [ sh:datatype xsd:string ;
             sh:maxCount 1 ;
-            sh:message "A version constraint must have exactly one operator."@en ;
-            sh:minCount 1 ;
+            sh:message "A version constraint may have at most one operator (absent for expression-only nodes)."@en ;
             sh:path pkg:versionConstraintOperator ],
         [ sh:datatype xsd:string ;
             sh:maxCount 1 ;
-            sh:message "A version constraint must have exactly one version value."@en ;
-            sh:minCount 1 ;
+            sh:message "A version constraint may have at most one version value (absent for expression-only nodes)."@en ;
             sh:path pkg:versionConstraintValue ] ;
+    sh:targetClass pkg:VersionConstraint .
+
+pkg:VersionConstraintNonEmptyShape a sh:NodeShape ;
+    sh:sparql [ sh:message "A VersionConstraint must carry at least one signal (operator/value pair, constraintExpression, or additionalConstraint)."@en ;
+            sh:select """
+                    PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+                    SELECT $this WHERE {
+                        FILTER NOT EXISTS { $this pkg:versionConstraintOperator ?op }
+                        FILTER NOT EXISTS { $this pkg:constraintExpression ?e }
+                        FILTER NOT EXISTS { $this pkg:additionalConstraint ?a }
+                    }
+                """ ] ;
     sh:targetClass pkg:VersionConstraint .
 
 pkg:CompoundConstraintShape a sh:NodeShape ;

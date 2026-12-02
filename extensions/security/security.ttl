@@ -188,7 +188,7 @@ sec:advisorySource a owl:ObjectProperty ;
     rdfs:isDefinedBy sec: ;
     rdfs:range skos:Concept .
 
-sec:aliasVulnerability a owl:ObjectProperty ;
+sec:aliasVulnerability a owl:ObjectProperty, owl:SymmetricProperty ;
     rdfs:label "alias vulnerability"@en ;
     IAO:0000115 "Alias/related vulnerability (multi-identifier: CVE+GHSA+GMS-*). Symmetric."@en ;
     rdfs:comment "Links aliased/related vulnerability identifiers"@en ;
@@ -643,7 +643,7 @@ sec:assessmentSubject a owl:ObjectProperty ;
     rdfs:comment "Subject of the vulnerability assessment"@en ;
     rdfs:domain sec:VulnerabilityAssessment ;
     rdfs:isDefinedBy sec: ;
-    rdfs:range pkg:PackageEntity .
+    rdfs:range prov:Entity .
 
 sec:assessesVulnerability a owl:ObjectProperty ;
     rdfs:label "assesses vulnerability"@en ;

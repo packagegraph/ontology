@@ -187,6 +187,38 @@ dcterms:title a owl:AnnotationProperty ;
     rdfs:isDefinedBy : ;
     rdfs:range xsd:string .
 
+:capabilityNamespace a owl:DatatypeProperty ;
+    rdfs:label "capability namespace"@en ;
+    IAO:0000115 "Namespace/scheme of a capability token (mvn, bundled, osgi, crate, python3dist, soname)."@en ;
+    rdfs:comment "Namespace of a capability token"@en ;
+    rdfs:domain :Capability ;
+    rdfs:isDefinedBy : ;
+    rdfs:range xsd:string .
+
+:capabilityVersion a owl:DatatypeProperty ;
+    rdfs:label "capability version"@en ;
+    IAO:0000115 "Version on a capability token (e.g. mvn(...) = 2.18.2)."@en ;
+    rdfs:comment "Version of a capability token"@en ;
+    rdfs:domain :Capability ;
+    rdfs:isDefinedBy : ;
+    rdfs:range xsd:string .
+
+:capabilityPurl a owl:DatatypeProperty ;
+    rdfs:label "capability PURL"@en ;
+    IAO:0000115 "Canonical PURL (pkg:maven/..., pkg:oci/...) that this versioned capability resolves to."@en ;
+    rdfs:comment "PURL bridge for a capability"@en ;
+    rdfs:domain :Capability ;
+    rdfs:isDefinedBy : ;
+    rdfs:range xsd:anyURI .
+
+:capabilityConstraint a owl:DatatypeProperty ;
+    rdfs:label "capability constraint"@en ;
+    IAO:0000115 "Version constraint string for a capability token (e.g. rich boolean). Present when capability carries its own constraint independent of VersionConstraint nodes."@en ;
+    rdfs:comment "Constraint expression on a capability"@en ;
+    rdfs:domain :Capability ;
+    rdfs:isDefinedBy : ;
+    rdfs:range xsd:string .
+
 :checkRequires a owl:ObjectProperty ;
     rdfs:label "check requires"@en ;
     IAO:0000115 "A test-time dependency required to run a source package's test suite but not needed for building or runtime. Used in RPM BuildRequires with check context."@en ;
@@ -309,9 +341,9 @@ dcterms:title a owl:AnnotationProperty ;
     rdfs:label "directly conflicts with"@en ;
     IAO:0000115 "A direct conflict relationship between packages, providing an efficient query path for identifying incompatible packages."@en ;
     rdfs:comment "Direct conflict relationship between packages for efficient querying"@en ;
-    rdfs:domain :Package ;
+    rdfs:domain :PackageEntity ;
     rdfs:isDefinedBy : ;
-    rdfs:range :Package ;
+    rdfs:range :PackageEntity ;
     rdfs:subPropertyOf :conflicts .
 
 :directlyDependsOn a owl:ObjectProperty ;
@@ -550,18 +582,18 @@ dcterms:title a owl:AnnotationProperty ;
     rdfs:label "is provided by"@en ;
     IAO:0000115 "The inverse relationship of provides, indicating that this package's functionality is offered by another package."@en ;
     rdfs:comment "Indicates that this package's functionality is provided by another package"@en ;
-    rdfs:domain :Package ;
+    rdfs:domain :PackageEntity ;
     rdfs:isDefinedBy : ;
-    rdfs:range :Package ;
+    rdfs:range :PackageEntity ;
     owl:inverseOf :provides .
 
 :isReplacedBy a owl:ObjectProperty ;
     rdfs:label "is replaced by"@en ;
     IAO:0000115 "The inverse relationship of replaces, indicating that this package is superseded by another package."@en ;
     rdfs:comment "Indicates that this package is replaced by another package"@en ;
-    rdfs:domain :Package ;
+    rdfs:domain :PackageEntity ;
     rdfs:isDefinedBy : ;
-    rdfs:range :Package ;
+    rdfs:range :PackageEntity ;
     owl:inverseOf :replaces .
 
 :isVendorOriginated a owl:DatatypeProperty ;
@@ -1064,9 +1096,9 @@ xsd:duration a rdfs:Datatype .
     rdfs:label "conflicts"@en ;
     IAO:0000115 "A symmetric relationship indicating that two packages cannot be installed simultaneously on the same system due to incompatibilities or resource conflicts. If package A conflicts with package B, then B conflicts with A."@en ;
     rdfs:comment "Indicates that a package cannot be installed alongside another package (symmetric relationship)"@en ;
-    rdfs:domain :Package ;
+    rdfs:domain :PackageEntity ;
     rdfs:isDefinedBy : ;
-    rdfs:range :Package .
+    rdfs:range :PackageEntity .
 
 :dependencyTarget a owl:ObjectProperty ;
     rdfs:label "dependency target"@en ;
@@ -1123,7 +1155,7 @@ xsd:duration a rdfs:Datatype .
     rdfs:comment "Indicates that this package or package identity is a direct dependency of another package"@en ;
     rdfs:domain :PackageEntity ;
     rdfs:isDefinedBy : ;
-    rdfs:range :Package ;
+    rdfs:range :PackageEntity ;
     rdfs:subPropertyOf :isDependencyOf .
 
 :maintains a owl:ObjectProperty ;
@@ -1197,9 +1229,9 @@ xsd:duration a rdfs:Datatype .
     rdfs:label "replaces"@en ;
     IAO:0000115 "An asymmetric relationship indicating that one package is intended to supersede and replace another package, typically during system upgrades or package transitions. If package A replaces package B, then package B does not replace package A."@en ;
     rdfs:comment "Indicates that a package replaces another package (asymmetric relationship)"@en ;
-    rdfs:domain :Package ;
+    rdfs:domain :PackageEntity ;
     rdfs:isDefinedBy : ;
-    rdfs:range :Package .
+    rdfs:range :PackageEntity .
 
 :spdxId a owl:DatatypeProperty,
         owl:FunctionalProperty ;
@@ -1294,9 +1326,9 @@ xsd:duration a rdfs:Datatype .
     rdfs:label "provides"@en ;
     IAO:0000115 "A relationship indicating that one package offers the same functionality or interface as another package, potentially serving as a substitute or alternative implementation."@en ;
     rdfs:comment "Indicates that a package provides the functionality of another package"@en ;
-    rdfs:domain :Package ;
+    rdfs:domain :PackageEntity ;
     rdfs:isDefinedBy : ;
-    rdfs:range :Package .
+    rdfs:range :PackageEntity .
 
 :Checksum a owl:Class ;
     rdfs:label "Checksum"@en ;

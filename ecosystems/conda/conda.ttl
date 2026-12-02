@@ -54,7 +54,7 @@ conda:hostDependsOn a owl:ObjectProperty ;
     rdfs:domain conda:CondaPackage ;
     rdfs:isDefinedBy conda: ;
     rdfs:range pkg:PackageEntity ;
-    rdfs:subPropertyOf pkg:buildDependsOn .
+    rdfs:subPropertyOf pkg:dependsOn .
 
 conda:inChannel a owl:ObjectProperty ;
     rdfs:label "in channel"@en ;

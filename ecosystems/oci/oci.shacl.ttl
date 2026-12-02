@@ -9,7 +9,7 @@ oci:ImageIndexShape a sh:NodeShape ;
 
 oci:ImageManifestShape a sh:NodeShape ;
     sh:property [ sh:datatype xsd:string ; sh:maxCount 1 ; sh:message "imageDigest at most one."@en ; sh:path oci:imageDigest ],
-        [ sh:datatype xsd:anyURI ; sh:maxCount 1 ; sh:message "ociPurl at most one."@en ; sh:path oci:ociPurl ],
+        [ sh:datatype xsd:anyURI ; sh:maxCount 1 ; sh:pattern "^pkg:oci/" ; sh:message "ociPurl must be pkg:oci/..."@en ; sh:path oci:ociPurl ],
         [ sh:class oci:ImageLayer ; sh:message "hasLayer must be an ImageLayer."@en ; sh:path oci:hasLayer ],
         [ sh:class pkg:Package ; sh:message "installedPackage must be a Package."@en ; sh:path oci:installedPackage ] ;
     sh:targetClass oci:ImageManifest .

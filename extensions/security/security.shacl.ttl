@@ -66,9 +66,15 @@ sec:AffectedRangeSingleIntervalShape a sh:NodeShape ;
             sh:select """
                     PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
                     SELECT $this WHERE {
-                        { SELECT $this (COUNT(?e) AS ?c) WHERE { $this sec:hasRangeEvent ?e . ?e sec:eventType sec:event-introduced } GROUP BY $this HAVING (?c > 1) }
+                        { $this sec:hasRangeEvent ?e1, ?e2 .
+                          ?e1 sec:eventType sec:event-introduced . ?e2 sec:eventType sec:event-introduced .
+                          FILTER(?e1 != ?e2) }
                         UNION
-                        { SELECT $this (COUNT(?e2) AS ?c2) WHERE { $this sec:hasRangeEvent ?e2 . ?e2 sec:eventType ?t . FILTER(?t IN (sec:event-fixed, sec:event-last-affected)) } GROUP BY $this HAVING (?c2 > 1) }
+                        { $this sec:hasRangeEvent ?e1, ?e2 .
+                          ?e1 sec:eventType ?t1 . ?e2 sec:eventType ?t2 .
+                          FILTER(?t1 IN (sec:event-fixed, sec:event-last-affected))
+                          FILTER(?t2 IN (sec:event-fixed, sec:event-last-affected))
+                          FILTER(?e1 != ?e2) }
                     }
                 """ ] ;
     sh:targetClass sec:AffectedRange .
@@ -114,7 +120,7 @@ sec:PatchActivityShape a sh:NodeShape ;
     sh:targetClass sec:PatchActivity .
 
 sec:RangeEventShape a sh:NodeShape ;
-    sh:property [ sh:in ( sec:event-introduced sec:event-fixed sec:event-last-affected ) ;
+    sh:property [ sh:in ( sec:event-introduced sec:event-fixed sec:event-last-affected sec:event-limit ) ;
             sh:maxCount 1 ;
             sh:message "A range event must have exactly one event type: sec:event-introduced, sec:event-fixed, or sec:event-last-affected."@en ;
             sh:minCount 1 ;
@@ -203,7 +209,11 @@ sec:VulnerabilityAssessmentShape a sh:NodeShape ;
         [ sh:path sec:assessmentStatus ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( sec:status-affected sec:status-not-affected sec:status-fixed sec:status-under-investigation sec:status-unknown ) ; sh:message "Status must be one of affected/not_affected/fixed/under_investigation/unknown."@en ],
         [ sh:path sec:assessedAt ; sh:datatype xsd:dateTime ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "An assessment must have exactly one assessedAt."@en ],
         [ sh:path sec:assessmentMethod ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "An assessment must have exactly one method."@en ],
-        [ sh:path sec:assessedAgainstSnapshot ; sh:class pkg:DataSnapshot ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "An assessment must pin exactly one snapshot."@en ] ;
+        [ sh:path sec:assessedAgainstSnapshot ; sh:class pkg:DataSnapshot ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "An assessment must pin exactly one snapshot."@en ],
+        [ sh:path sec:assessmentConfidence ; sh:datatype xsd:decimal ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:maxCount 1 ; sh:message "assessmentConfidence must be between 0.0 and 1.0."@en ],
+        [ sh:path sec:assessmentJustification ; sh:maxCount 1 ; sh:in ( sec:just-vulnerable-code-not-present sec:just-component-not-present sec:just-inline-mitigations-already-exist ) ; sh:message "assessmentJustification must be from AssessmentJustificationScheme."@en ],
+        [ sh:path sec:exposureKind ; sh:maxCount 1 ; sh:in ( sec:exposure-direct sec:exposure-transitive sec:exposure-bundled sec:exposure-packaged sec:exposure-container-installed ) ; sh:message "exposureKind must be from ExposureKindScheme."@en ],
+        [ sh:path sec:evidencePath ; sh:datatype xsd:string ; sh:maxCount 1 ; sh:message "evidencePath must be a single string."@en ] ;
     sh:targetClass sec:VulnerabilityAssessment .
 
 sec:VulnerabilityAssessmentJustificationShape a sh:NodeShape ;
@@ -218,3 +228,27 @@ sec:VulnerabilityAssessmentJustificationShape a sh:NodeShape ;
                 """ ] ;
     sh:targetClass sec:VulnerabilityAssessment .
 
+sec:AffectedRangeNonEmptyShape a sh:NodeShape ;
+    sh:sparql [ sh:message "An AffectedRange must carry at least one interval signal (rangeEvent, bounds, or affectedVersionString)."@en ;
+            sh:select """
+                    PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
+                    SELECT $this WHERE {
+                        FILTER NOT EXISTS { $this sec:hasRangeEvent ?e }
+                        FILTER NOT EXISTS { $this sec:lowerBound ?lb }
+                        FILTER NOT EXISTS { $this sec:upperBound ?ub }
+                        FILTER NOT EXISTS { $this sec:affectedVersionString ?av }
+                    }
+                """ ] ;
+    sh:targetClass sec:AffectedRange .
+
+sec:VulnerabilityAssessmentSubjectNotIdentityShape a sh:NodeShape ;
+    sh:sparql [ sh:message "VulnerabilityAssessment subject must not be a bare PackageIdentity (use concrete Package or OCI image)."@en ;
+            sh:select """
+                    PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
+                    PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+                    SELECT $this WHERE {
+                        $this sec:assessmentSubject ?s . ?s a pkg:PackageIdentity .
+                        FILTER NOT EXISTS { ?s pkg:isVersionOf ?pkg }
+                    }
+                """ ] ;
+    sh:targetClass sec:VulnerabilityAssessment .

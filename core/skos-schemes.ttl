@@ -222,6 +222,11 @@ sec:event-last-affected a skos:Concept ;
     skos:inScheme sec:EventTypeScheme ;
     skos:prefLabel "last_affected" .
 
+sec:event-limit a skos:Concept ;
+    skos:definition "OSV limit — exclusive upper bound for range evaluation." ;
+    skos:inScheme sec:EventTypeScheme ;
+    skos:prefLabel "limit" .
+
 sec:range-ecosystem a skos:Concept ;
     skos:definition "Ecosystem-specific versioning scheme (e.g., deb, rpm version comparison)." ;
     skos:inScheme sec:RangeTypeScheme ;
@@ -288,7 +293,8 @@ sec:EventTypeScheme a skos:ConceptScheme ;
     dcterms:description "OSV-aligned event types marking when a vulnerability was introduced, fixed, or last affected" ;
     skos:hasTopConcept sec:event-fixed,
         sec:event-introduced,
-        sec:event-last-affected .
+        sec:event-last-affected,
+        sec:event-limit .
 
 sec:RangeTypeScheme a skos:ConceptScheme ;
     rdfs:label "Affected Range Versioning Schemes"@en ;

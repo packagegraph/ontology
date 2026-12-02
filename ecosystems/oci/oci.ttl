@@ -114,7 +114,8 @@ oci:derivedFromImage a owl:ObjectProperty ;
     rdfs:comment "Base image lineage (FROM)"@en ;
     rdfs:domain oci:ImageManifest ;
     rdfs:isDefinedBy oci: ;
-    rdfs:range oci:ImageManifest .
+    rdfs:range oci:ImageManifest ;
+    rdfs:subPropertyOf prov:wasDerivedFrom .
 
 oci:installedPackage a owl:ObjectProperty ;
     rdfs:label "installed package in image"@en ;
@@ -125,18 +126,49 @@ oci:installedPackage a owl:ObjectProperty ;
     rdfs:range pkg:Package .
 
 oci:installedInLayer a owl:ObjectProperty ;
+    owl:deprecated true ;
     rdfs:label "installed in layer"@en ;
-    IAO:0000115 "Which layer introduced this installed package; used with whiteout semantics."@en ;
-    rdfs:comment "Layer where package/file was introduced"@en ;
+    IAO:0000115 "DEPRECATED: Use oci:LayerPackageInstall reification to avoid cross-image contamination when the same Package URI appears in multiple images."@en ;
+    rdfs:comment "Layer where package/file was introduced (deprecated — use LayerPackageInstall)"@en ;
     rdfs:domain pkg:Package ;
     rdfs:isDefinedBy oci: ;
     rdfs:range oci:ImageLayer .
+
+oci:LayerPackageInstall a owl:Class ;
+    rdfs:label "layer package install"@en ;
+    IAO:0000115 "Reified: in a specific image/layer context, a package is installed. Prevents cross-image contamination."@en ;
+    rdfs:comment "Reified layer-scoped package installation"@en ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:subClassOf owl:Thing .
+
+oci:layerInstallImage a owl:ObjectProperty ;
+    rdfs:label "layer install image"@en ;
+    IAO:0000115 "Image context of this layer-scoped install."@en ;
+    rdfs:comment "Image of this layer install"@en ;
+    rdfs:domain oci:LayerPackageInstall ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range oci:ImageManifest .
+
+oci:layerInstallLayer a owl:ObjectProperty ;
+    rdfs:label "layer install layer"@en ;
+    IAO:0000115 "Layer that introduced this package in this image."@en ;
+    rdfs:comment "Layer of this layer install"@en ;
+    rdfs:domain oci:LayerPackageInstall ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range oci:ImageLayer .
+
+oci:layerInstallPackage a owl:ObjectProperty ;
+    rdfs:label "layer install package"@en ;
+    IAO:0000115 "Package installed in this layer/image context."@en ;
+    rdfs:comment "Package of this layer install"@en ;
+    rdfs:domain oci:LayerPackageInstall ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range pkg:Package .
 
 oci:containsFile a owl:ObjectProperty ;
     rdfs:label "contains file"@en ;
     IAO:0000115 "Image/manifest/layer contains an InstalledFile (covers both OS-package files and unmanaged language artifacts like JARs in /app/lib)."@en ;
     rdfs:comment "Image contains file (OS or unmanaged)"@en ;
-    rdfs:domain oci:ImageManifest ;
     rdfs:isDefinedBy oci: ;
     rdfs:range pkg:InstalledFile .
 
@@ -156,7 +188,43 @@ oci:ociPurl a owl:DatatypeProperty ;
     rdfs:isDefinedBy oci: ;
     rdfs:range xsd:anyURI .
 
+oci:platformVariant a owl:DatatypeProperty ;
+    rdfs:label "platform variant"@en ;
+    IAO:0000115 "OCI platform variant (e.g. v8 for arm64)."@en ;
+    rdfs:comment "Platform variant"@en ;
+    rdfs:domain oci:ImageManifest ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:string .
+
+oci:imageTag a owl:DatatypeProperty ;
+    rdfs:label "image tag"@en ;
+    IAO:0000115 "OCI image tag (mutable reference, e.g. latest, 1.2.3)."@en ;
+    rdfs:comment "Image tag"@en ;
+    rdfs:domain oci:ImageManifest ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:string .
+
+oci:configDigest a owl:DatatypeProperty ;
+    rdfs:label "config digest"@en ;
+    IAO:0000115 "OCI image config blob digest."@en ;
+    rdfs:comment "Config digest"@en ;
+    rdfs:domain oci:ImageManifest ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:string .
+
+oci:layerSize a owl:DatatypeProperty ;
+    rdfs:label "layer size"@en ;
+    IAO:0000115 "Compressed layer size in bytes."@en ;
+    rdfs:comment "Layer size"@en ;
+    rdfs:domain oci:ImageLayer ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:long .
+
+[] a owl:AllDisjointClasses ;
+    owl:members ( oci:ImageIndex oci:ImageManifest oci:ImageLayer oci:LayerPackageInstall ) .
+
 oci: a owl:Ontology ;
+    rdfs:isDefinedBy oci: ;
     rdfs:label "OCI Container Image Ontology"@en ;
     dcterms:abstract "OCI Image Index → platform Manifest → ordered ImageLayer stack, base-image lineage, and effective runtime inventory (OS packages + unmanaged language artifacts) respecting whiteouts. Bridges to core Package/PackageIdentity and InstalledFile." ;
     dcterms:created "2026-12-02"^^xsd:date ;
@@ -166,7 +234,7 @@ oci: a owl:Ontology ;
     dcterms:title "OCI Container Image Ontology" ;
     owl:imports pkg: ;
     dcterms:modified "2026-12-02"^^xsd:date ;
-    owl:priorVersion <https://purl.org/packagegraph/ontology/oci/0.15.0> ;
-    owl:versionIRI <https://purl.org/packagegraph/ontology/oci/0.16.0> ;
+    owl:priorVersion <https://purl.org/packagegraph/ontology/oci/0.12.0> ;
+    owl:versionIRI <https://purl.org/packagegraph/ontology/oci/0.15.0> ;
     rdfs:seeAlso <https://purl.org/packagegraph/ontology/oci/shapes> ;
-    owl:versionInfo "0.16.0" .
+    owl:versionInfo "0.15.0" .

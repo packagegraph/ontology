@@ -10,7 +10,7 @@ _:idx a oci:ImageIndex ;
 
 _:manifestA a oci:ImageManifest ;
     rdfs:label "ubi-minimal derived app image" ;
-    oci:imageDigest "sha256:aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999" ;
+    oci:imageDigest "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" ;
     oci:platformOs "linux" ;
     oci:platformArch "amd64" ;
     oci:ociPurl "pkg:oci/example/app@sha256:aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999"^^xsd:anyURI ;
@@ -21,7 +21,7 @@ _:manifestA a oci:ImageManifest ;
 
 _:baseManifest a oci:ImageManifest ;
     rdfs:label "ubi9/ubi-minimal base" ;
-    oci:imageDigest "sha256:base0000000000000000000000000000000000000000000000000000000000000000" .
+    oci:imageDigest "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" .
 
 _:layer0 a oci:ImageLayer ;
     oci:layerIndex 0 ;
@@ -37,7 +37,11 @@ _:layer1 a oci:ImageLayer ;
     oci:whiteoutFor ".wh.old-lib.so" .
 
 _:rpmPkg a pkg:Package ;
-    pkg:packageName "example-lib" .
+    pkg:packageName "example-lib" ;
+    pkg:hasVersion _:rpmVer .
+
+_:rpmVer a pkg:Version ;
+    pkg:versionString "1.0-1" .
 
 _:appJar a pkg:InstalledFile ;
     pkg:installedFilePath "/app/lib/example-1.0.jar" ;
