@@ -117,7 +117,7 @@ bsdpkg:extractDepends a owl:ObjectProperty ;
     rdfs:comment "Dependency needed for extracting sources"@en ;
     rdfs:domain bsdpkg:Port ;
     rdfs:isDefinedBy bsdpkg: ;
-    rdfs:range bsdpkg:Port .
+    rdfs:range pkg:PackageEntity .
 
 bsdpkg:extractSufx a owl:DatatypeProperty ;
     rdfs:label "extract suffix"@en ;
