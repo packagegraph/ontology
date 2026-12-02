@@ -1737,18 +1737,20 @@ xsd:date a rdfs:Datatype .
     rdfs:isDefinedBy : ;
     rdfs:range :PackageEntity .
 
-:embeddedAs a owl:DatatypeProperty ;
+::embeddedAs a owl:DatatypeProperty ;
+    owl:deprecated true ;
     rdfs:label "embedded as"@en ;
-    IAO:0000115 "How the embedded package is contained: shaded, relocated, uber-jar, vendored, static-link."@en ;
-    rdfs:comment "Embedding kind"@en ;
+    IAO:0000115 "How the embedded package is contained: shaded, relocated, uber-jar, vendored, static-link (DEPRECATED in favor of reified EmbeddedPackage)."@en ;
+    rdfs:comment "DEPRECATED: Use hasEmbedding/EmbeddedPackage instead. Embedding kind"@en ;
     rdfs:domain :Package ;
     rdfs:isDefinedBy : ;
     rdfs:range xsd:string .
 
-:embeddedPath a owl:DatatypeProperty ;
+::embeddedPath a owl:DatatypeProperty ;
+    owl:deprecated true ;
     rdfs:label "embedded path"@en ;
-    IAO:0000115 "Archive or filesystem path of the embedded artifact (e.g. BOOT-INF/lib/jackson-databind-2.15.3.jar)."@en ;
-    rdfs:comment "Path of the embedded artifact inside its container"@en ;
+    IAO:0000115 "Archive or filesystem path of the embedded artifact (DEPRECATED in favor of reified EmbeddedPackage)."@en ;
+    rdfs:comment "DEPRECATED: Use hasEmbedding/EmbeddedPackage instead. Path of the embedded artifact inside its container"@en ;
     rdfs:domain :Package ;
     rdfs:isDefinedBy : ;
     rdfs:range xsd:string .
