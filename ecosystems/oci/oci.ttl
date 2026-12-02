@@ -12,21 +12,21 @@ oci:ImageIndex a owl:Class ;
     IAO:0000115 "Multi-arch OCI Image Index (manifest list) grouping platform-specific ImageManifests by digest and platform descriptor."@en ;
     rdfs:comment "Multi-arch image index (manifest list)"@en ;
     rdfs:isDefinedBy oci: ;
-    rdfs:subClassOf owl:Thing .
+    rdfs:subClassOf prov:Entity .
 
 oci:ImageManifest a owl:Class ;
     rdfs:label "OCI image manifest"@en ;
     IAO:0000115 "Single-platform OCI Image Manifest with digest, mediaType, config, and ordered layer descriptors; addressable via pkg:oci PURL."@en ;
     rdfs:comment "Single-platform image manifest"@en ;
     rdfs:isDefinedBy oci: ;
-    rdfs:subClassOf owl:Thing .
+    rdfs:subClassOf prov:Entity .
 
 oci:ImageLayer a owl:Class ;
     rdfs:label "OCI image layer"@en ;
     IAO:0000115 "Content-addressed filesystem layer (diffId + compressed digest, mediaType, size, layerIndex) composing an ImageManifest."@en ;
     rdfs:comment "Content-addressed image layer"@en ;
     rdfs:isDefinedBy oci: ;
-    rdfs:subClassOf owl:Thing .
+    rdfs:subClassOf prov:Entity .
 
 oci:imageDigest a owl:DatatypeProperty ;
     rdfs:label "image digest"@en ;
@@ -139,7 +139,7 @@ oci:LayerPackageInstall a owl:Class ;
     IAO:0000115 "Reified: in a specific image/layer context, a package is installed. Prevents cross-image contamination."@en ;
     rdfs:comment "Reified layer-scoped package installation"@en ;
     rdfs:isDefinedBy oci: ;
-    rdfs:subClassOf owl:Thing .
+    rdfs:subClassOf prov:Entity .
 
 oci:layerInstallImage a owl:ObjectProperty ;
     rdfs:label "layer install image"@en ;
@@ -234,7 +234,6 @@ oci: a owl:Ontology ;
     dcterms:title "OCI Container Image Ontology" ;
     owl:imports pkg: ;
     dcterms:modified "2026-12-02"^^xsd:date ;
-    owl:priorVersion <https://purl.org/packagegraph/ontology/oci/0.12.0> ;
     owl:versionIRI <https://purl.org/packagegraph/ontology/oci/0.15.0> ;
     rdfs:seeAlso <https://purl.org/packagegraph/ontology/oci/shapes> ;
     owl:versionInfo "0.15.0" .

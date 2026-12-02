@@ -1903,6 +1903,80 @@ xsd:date a rdfs:Datatype .
     rdfs:isDefinedBy : ;
     rdfs:range xsd:string .
 
+:correspondenceVersion a owl:DatatypeProperty ;
+    rdfs:label "correspondence version"@en ;
+    IAO:0000115 "Version string of the upstream target."@en ;
+    rdfs:comment "Version of the upstream target"@en ;
+    rdfs:domain :PackageCorrespondence ;
+    rdfs:isDefinedBy : ;
+    rdfs:range xsd:string .
+
+:correspondenceMethod a owl:DatatypeProperty ;
+    rdfs:label "correspondence method"@en ;
+    IAO:0000115 "Method that established this correspondence (upstreamRepository join, capability bridge, manual review)."@en ;
+    rdfs:comment "Method for correspondence"@en ;
+    rdfs:domain :PackageCorrespondence ;
+    rdfs:isDefinedBy : ;
+    rdfs:range xsd:string .
+
+:correspondenceAssessedAt a owl:DatatypeProperty ;
+    rdfs:label "correspondence assessed at"@en ;
+    IAO:0000115 "When this correspondence was assessed."@en ;
+    rdfs:comment "When correspondence was assessed"@en ;
+    rdfs:domain :PackageCorrespondence ;
+    rdfs:isDefinedBy : ;
+    rdfs:range xsd:dateTime .
+
+:correspondenceSnapshot a owl:ObjectProperty ;
+    rdfs:label "correspondence snapshot"@en ;
+    IAO:0000115 "Snapshot this correspondence was computed against."@en ;
+    rdfs:comment "Snapshot for correspondence"@en ;
+    rdfs:domain :PackageCorrespondence ;
+    rdfs:isDefinedBy : ;
+    rdfs:range :DataSnapshot .
+
+::EmbeddedPackage a owl:Class ;
+    rdfs:label "embedded package"@en ;
+    IAO:0000115 "Reified containment: a specific embedding of one PackageEntity inside a container Package, correlating kind/path/layer per embedding without bag-property ambiguity. Replaces bare embeddedAs/embeddedPath bags."@en ;
+    rdfs:comment "Reified embedding of a package inside a container"@en ;
+    rdfs:isDefinedBy : ;
+    rdfs:subClassOf owl:Thing .
+
+::embeddingContainer a owl:ObjectProperty ;
+    rdfs:label "embedding container"@en ;
+    rdfs:comment "Container package for this embedding"@en ;
+    rdfs:domain :EmbeddedPackage ;
+    rdfs:isDefinedBy : ;
+    rdfs:range :Package .
+
+::embeddingTarget a owl:ObjectProperty ;
+    rdfs:label "embedding target"@en ;
+    rdfs:comment "Embedded package identity"@en ;
+    rdfs:domain :EmbeddedPackage ;
+    rdfs:isDefinedBy : ;
+    rdfs:range :PackageEntity .
+
+::embeddingKind a owl:DatatypeProperty ;
+    rdfs:label "embedding kind"@en ;
+    rdfs:comment "Kind of embedding (shaded, relocated, uber-jar, vendored, static-link)"@en ;
+    rdfs:domain :EmbeddedPackage ;
+    rdfs:isDefinedBy : ;
+    rdfs:range xsd:string .
+
+::embeddingPath a owl:DatatypeProperty ;
+    rdfs:label "embedding path"@en ;
+    rdfs:comment "Path of the embedded artifact inside container"@en ;
+    rdfs:domain :EmbeddedPackage ;
+    rdfs:isDefinedBy : ;
+    rdfs:range xsd:string .
+
+::hasEmbedding a owl:ObjectProperty ;
+    rdfs:label "has embedding"@en ;
+    rdfs:comment "Container has a reified embedding"@en ;
+    rdfs:domain :Package ;
+    rdfs:isDefinedBy : ;
+    rdfs:range :EmbeddedPackage .
+
 : a owl:Ontology ;
     rdfs:label "Package Management Core Ontology"@en ;
     dcterms:abstract "PackageGraph Core defines the foundational classes and properties for representing software packages across Linux distributions and other package ecosystems. It models binary and source packages, versioned dependencies with constraints, maintainers, architectures, and distribution releases as a connected RDF graph. The ontology serves as the shared schema that distribution-specific extensions (Debian, RPM, Arch, etc.) specialize, enabling cross-distribution queries over a unified SPARQL endpoint." ;

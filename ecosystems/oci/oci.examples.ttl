@@ -13,7 +13,7 @@ _:manifestA a oci:ImageManifest ;
     oci:imageDigest "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" ;
     oci:platformOs "linux" ;
     oci:platformArch "amd64" ;
-    oci:ociPurl "pkg:oci/example/app@sha256:aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999"^^xsd:anyURI ;
+    oci:ociPurl "pkg:oci/example/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"^^xsd:anyURI ;
     oci:hasLayer _:layer0, _:layer1 ;
     oci:derivedFromImage _:baseManifest ;
     oci:installedPackage _:rpmPkg ;

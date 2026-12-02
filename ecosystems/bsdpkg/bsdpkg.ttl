@@ -117,9 +117,7 @@ bsdpkg:extractDepends a owl:ObjectProperty ;
     rdfs:comment "Dependency needed for extracting sources"@en ;
     rdfs:domain bsdpkg:Port ;
     rdfs:isDefinedBy bsdpkg: ;
-    rdfs:range bsdpkg:Port .
-
-bsdpkg:extractSufx a owl:DatatypeProperty ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:label "extract suffix"@en ;
     IAO:0000115 "The file extension of the main distribution archive, used to determine the appropriate extraction method."@en ;
     rdfs:comment "The file extension for the main distribution file"@en ;
@@ -133,9 +131,7 @@ bsdpkg:fetchDepends a owl:ObjectProperty ;
     rdfs:comment "Dependency needed for fetching sources"@en ;
     rdfs:domain bsdpkg:Port ;
     rdfs:isDefinedBy bsdpkg: ;
-    rdfs:range bsdpkg:Port .
-
-bsdpkg:forbidden a owl:DatatypeProperty ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:label "forbidden"@en ;
     IAO:0000115 "Explains why this port is forbidden from being built or distributed, typically due to legal or security concerns."@en ;
     rdfs:comment "Reason why the port is forbidden"@en ;
@@ -225,9 +221,7 @@ bsdpkg:libDepends a owl:ObjectProperty ;
     rdfs:comment "Shared library dependency"@en ;
     rdfs:domain bsdpkg:Port ;
     rdfs:isDefinedBy bsdpkg: ;
-    rdfs:range bsdpkg:Port .
-
-bsdpkg:maintainer a owl:ObjectProperty ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:label "maintainer"@en ;
     IAO:0000115 "The person or entity responsible for maintaining and updating this port."@en ;
     rdfs:comment "The person or entity who maintains the port"@en ;
@@ -294,9 +288,7 @@ bsdpkg:patchDepends a owl:ObjectProperty ;
     rdfs:comment "Dependency needed for patching"@en ;
     rdfs:domain bsdpkg:Port ;
     rdfs:isDefinedBy bsdpkg: ;
-    rdfs:range bsdpkg:Port .
-
-bsdpkg:pkgnamePrefix a owl:DatatypeProperty ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:label "package name prefix"@en ;
     IAO:0000115 "A string prepended to the package name to distinguish variants or provide additional identification."@en ;
     rdfs:comment "Prefix added to the package name"@en ;

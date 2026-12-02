@@ -23,7 +23,7 @@ deb:alternativePackages a owl:ObjectProperty ;
     rdfs:comment "Links to packages that can serve as alternatives"@en ;
     rdfs:domain deb:DebPackage ;
     rdfs:isDefinedBy deb: ;
-    rdfs:range deb:DebPackage .
+    rdfs:range pkg:PackageEntity .
 
 deb:breaks a owl:ObjectProperty ;
     rdfs:label "breaks"@en ;
@@ -31,7 +31,7 @@ deb:breaks a owl:ObjectProperty ;
     rdfs:comment "Package breaking relationship"@en ;
     rdfs:domain deb:DebPackage ;
     rdfs:isDefinedBy deb: ;
-    rdfs:range deb:DebPackage .
+    rdfs:range pkg:PackageEntity .
 
 deb:buildDepends a owl:ObjectProperty ;
     rdfs:label "build depends"@en ;
@@ -65,7 +65,7 @@ deb:conflicts a owl:ObjectProperty ;
     rdfs:comment "Package conflict relationship"@en ;
     rdfs:domain deb:DebPackage ;
     rdfs:isDefinedBy deb: ;
-    rdfs:range deb:DebPackage ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:conflicts .
 
 deb:contrib a deb:Component ;
@@ -118,7 +118,7 @@ deb:enhances a owl:ObjectProperty ;
     rdfs:comment "Enhancement relationship"@en ;
     rdfs:domain deb:DebPackage ;
     rdfs:isDefinedBy deb: ;
-    rdfs:range deb:DebPackage .
+    rdfs:range pkg:PackageEntity .
 
 deb:essential a owl:DatatypeProperty ;
     rdfs:label "essential"@en ;
@@ -198,7 +198,7 @@ deb:onPackage a owl:ObjectProperty ;
     rdfs:comment "Links a dependency relationship to the target package"@en ;
     rdfs:domain deb:Dependency ;
     rdfs:isDefinedBy deb: ;
-    rdfs:range deb:DebPackage .
+    rdfs:range pkg:PackageEntity .
 
 deb:optional a deb:Priority ;
     rdfs:label "optional"@en ;
@@ -258,7 +258,7 @@ deb:provides a owl:ObjectProperty ;
     rdfs:comment "Virtual package provision"@en ;
     rdfs:domain deb:DebPackage ;
     rdfs:isDefinedBy deb: ;
-    rdfs:range deb:DebPackage ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:provides .
 
 deb:recommends a owl:ObjectProperty ;
@@ -267,7 +267,7 @@ deb:recommends a owl:ObjectProperty ;
     rdfs:comment "Recommended package relationship"@en ;
     rdfs:domain deb:DebPackage ;
     rdfs:isDefinedBy deb: ;
-    rdfs:range deb:DebPackage .
+    rdfs:range pkg:PackageEntity .
 
 deb:releaseDate a owl:DatatypeProperty ;
     rdfs:label "release date"@en ;
@@ -311,7 +311,7 @@ deb:suggests a owl:ObjectProperty ;
     rdfs:comment "Suggested package relationship"@en ;
     rdfs:domain deb:DebPackage ;
     rdfs:isDefinedBy deb: ;
-    rdfs:range deb:DebPackage .
+    rdfs:range pkg:PackageEntity .
 
 deb:supportStatus a owl:DatatypeProperty ;
     rdfs:label "support status"@en ;

@@ -71,7 +71,7 @@ pkg:CapabilityVersionShape a sh:NodeShape ;
 pkg:PackageCorrespondenceShape a sh:NodeShape ;
     sh:property [ sh:class pkg:PackageIdentity ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A correspondence must have exactly one target PackageIdentity."@en ; sh:path pkg:correspondenceTarget ],
         [ sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A correspondence must have exactly one claimKind."@en ; sh:path pkg:claimKind ],
-        [ sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A correspondence must have exactly one assessedAt timestamp."@en ; sh:path pkg:correspondenceAssessedAt ] ;
+        [ sh:datatype xsd:dateTime ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A correspondence must have exactly one assessedAt timestamp."@en ; sh:path pkg:correspondenceAssessedAt ] ;
     sh:targetClass pkg:PackageCorrespondence .
 
 pkg:ChecksumShape a sh:NodeShape ;

@@ -11,9 +11,7 @@ npm:bundledDependency a owl:ObjectProperty ;
     IAO:0000115 "A dependency that is bundled inside the package tarball rather than installed separately."@en ;
     rdfs:domain npm:NpmPackage ;
     rdfs:isDefinedBy npm: ;
-    rdfs:range npm:NpmPackage .
-
-npm:deprecated a owl:DatatypeProperty ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:label "deprecated"@en ;
     IAO:0000115 "Deprecation message displayed when users install this package version."@en ;
     rdfs:domain npm:NpmPackage ;

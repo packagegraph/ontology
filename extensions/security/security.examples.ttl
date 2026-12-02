@@ -92,7 +92,7 @@ ex:cve-2024-1234 a sec:Vulnerability ;
   sec:publishedDate "2024-03-15T00:00:00Z"^^xsd:dateTime ;
   sec:affectsVersion ex:glibc-version-2.28-225 ;
   sec:fixedInVersion ex:glibc-version-2.28-236 ;
-  sec:affectsPackage ex:glibc-rpm ;
+  sec:affectsPackage ex:glibc-rpm-identity ;
   rdfs:label "CVE-2024-1234" .
 
 ex:glibc-rpm a pkg:Package, pkg:BinaryPackage ;
@@ -101,7 +101,8 @@ ex:glibc-rpm a pkg:Package, pkg:BinaryPackage ;
   pkg:hasVersion ex:glibc-rpm-version .
 
 ex:glibc-rpm-identity a pkg:PackageIdentity ;
-  pkg:identityName "glibc" .
+  pkg:identityName "glibc" ;
+  rdfs:label "glibc identity" .
 
 # Advisory addressing the vulnerability (updated with PROV-O linkage)
 ex:rhsa-2024-5678 a sec:SecurityAdvisory ;
