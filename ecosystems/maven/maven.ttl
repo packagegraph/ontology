@@ -31,7 +31,7 @@ maven:compileDependency a owl:ObjectProperty ;
     IAO:0000115 "A compile-scope dependency available during compilation, testing, and runtime."@en ;
     rdfs:domain maven:MavenArtifact ;
     rdfs:isDefinedBy maven: ;
-    rdfs:range maven:MavenArtifact ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:dependsOn .
 
 maven:groupId a owl:DatatypeProperty ;
@@ -82,7 +82,7 @@ maven:providedDependency a owl:ObjectProperty ;
     IAO:0000115 "A provided-scope dependency expected to be provided by the runtime environment (e.g., servlet-api by a web container)."@en ;
     rdfs:domain maven:MavenArtifact ;
     rdfs:isDefinedBy maven: ;
-    rdfs:range maven:MavenArtifact ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:recommends .
 
 maven:publishedTo a owl:ObjectProperty ;
@@ -97,7 +97,7 @@ maven:runtimeDependency a owl:ObjectProperty ;
     IAO:0000115 "A runtime-scope dependency required during execution but not compilation."@en ;
     rdfs:domain maven:MavenArtifact ;
     rdfs:isDefinedBy maven: ;
-    rdfs:range maven:MavenArtifact ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:dependsOn .
 
 maven:scope a owl:DatatypeProperty ;
@@ -113,16 +113,16 @@ maven:systemDependency a owl:ObjectProperty ;
     IAO:0000115 "A system-scope dependency expected to be provided by the JDK or operating system at an explicit filesystem path. Rarely used and generally discouraged in favor of repository-based dependencies."@en ;
     rdfs:domain maven:MavenArtifact ;
     rdfs:isDefinedBy maven: ;
-    rdfs:range maven:MavenArtifact ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:dependsOn .
 
 maven:testDependency a owl:ObjectProperty ;
     rdfs:label "test dependency"@en ;
-    IAO:0000115 "A test-scope dependency required only for compiling and running tests."@en ;
+    IAO:0000115 "A test-scope dependency required only for compiling and running tests. Declared on Maven artifacts; not a build-time source-package dependency — see maven:scope and pkg:Dependency reification on the declaring POM for full context."@en ;
     rdfs:domain maven:MavenArtifact ;
     rdfs:isDefinedBy maven: ;
-    rdfs:range maven:MavenArtifact ;
-    rdfs:subPropertyOf pkg:buildDependsOn .
+    rdfs:range pkg:PackageEntity ;
+    rdfs:subPropertyOf pkg:dependsOn .
 
 maven:DependencyExclusion a owl:Class ;
     rdfs:label "Dependency Exclusion"@en ;

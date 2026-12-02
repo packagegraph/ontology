@@ -39,7 +39,7 @@ deb:buildDepends a owl:ObjectProperty ;
     rdfs:comment "Build-time dependency relationship"@en ;
     rdfs:domain deb:SourcePackage ;
     rdfs:isDefinedBy deb: ;
-    rdfs:range deb:DebPackage ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:buildDependsOn .
 
 deb:buildDependsIndep a owl:ObjectProperty ;
@@ -48,7 +48,7 @@ deb:buildDependsIndep a owl:ObjectProperty ;
     rdfs:comment "Architecture-independent build-time dependency"@en ;
     rdfs:domain deb:SourcePackage ;
     rdfs:isDefinedBy deb: ;
-    rdfs:range deb:DebPackage .
+    rdfs:range pkg:PackageEntity .
 
 deb:buildsFrom a owl:ObjectProperty ;
     rdfs:label "builds from"@en ;

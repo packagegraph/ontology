@@ -11,7 +11,7 @@ cargo:buildDependsOn a owl:ObjectProperty ;
     IAO:0000115 "A dependency required only by the build script (build.rs)."@en ;
     rdfs:domain cargo:Crate ;
     rdfs:isDefinedBy cargo: ;
-    rdfs:range cargo:Crate ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:buildDependsOn .
 
 cargo:categorySlug a owl:DatatypeProperty ;
@@ -33,7 +33,7 @@ cargo:devDependsOn a owl:ObjectProperty ;
     IAO:0000115 "A development-only dependency used for tests, benchmarks, and examples. These dependencies are only required during development, testing, and building, not at runtime."@en ;
     rdfs:domain cargo:Crate ;
     rdfs:isDefinedBy cargo: ;
-    rdfs:range cargo:Crate ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:buildDependsOn .
 
 cargo:downloads a owl:DatatypeProperty ;

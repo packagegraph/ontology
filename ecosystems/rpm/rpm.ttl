@@ -53,7 +53,7 @@ rpm:buildRequires a owl:ObjectProperty ;
     rdfs:comment "Build-time dependency relationship"@en ;
     rdfs:domain rpm:SourceRPM ;
     rdfs:isDefinedBy rpm: ;
-    rdfs:range rpm:RPMPackage ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:buildDependsOn .
 
 rpm:builtFromSRPM a owl:ObjectProperty ;
@@ -568,9 +568,6 @@ rpm:RPMPackage a owl:Class ;
         [ a owl:Restriction ;
             owl:cardinality 1 ;
             owl:onProperty rpm:buildTime ],
-        [ a owl:Restriction ;
-            owl:cardinality 1 ;
-            owl:onProperty rpm:release ],
         pkg:Package .
 
 rpm: a owl:Ontology ;

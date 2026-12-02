@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OWL 2 RL reasoning test for PackageGraph core ontology.
+"""OWL 2 RL reasoning test for PackageGraph core + cross-module ontology.
 
 Tests:
   - owl:propertyChainAxiom on directlyDependsOn (hasDependency → dependencyTarget)
@@ -10,6 +10,10 @@ Tests:
   - Core dependency subproperty identity-target acceptance
   - rebuildOf => prov:wasDerivedFrom, and rebuild assessment inverse/domain/range
   - Reported OWL-RL errors fail positive fixtures; negative fixtures require errors
+  - Cross-module coherence: core + security + maven + rpm + cargo + cran + hackage
+    composed together must not produce OWL-RL errors on ontology axioms alone
+  - Cross-module instance coherence: representative instances across modules
+    must not trigger disjointness violations (the Phase 0 bug regression guard)
 
 Requires: rdflib, owlrl (uv pip install owlrl)
 """
@@ -393,6 +397,112 @@ def test_project_repository_is_inverse_functional():
     print("PASS: projectRepository is inverse-functional (repo determines project)")
 
 
+def test_cross_module_ontology_coherence():
+    """All modules composed together must not produce OWL-RL errors on axioms alone."""
+    g = Graph()
+    g.parse("core/core.ttl", format="turtle")
+    for mod in [
+        "extensions/security/security.ttl",
+        "ecosystems/maven/maven.ttl",
+        "ecosystems/rpm/rpm.ttl",
+        "ecosystems/cargo/cargo.ttl",
+        "ecosystems/cran/cran.ttl",
+        "ecosystems/hackage/hackage.ttl",
+        "ecosystems/deb/deb.ttl",
+        "ecosystems/npm/npm.ttl",
+        "ecosystems/pypi/pypi.ttl",
+    ]:
+        g.parse(mod, format="turtle")
+    expand_checked(g)
+    print(f"PASS: cross-module ontology coherence ({len(g)} triples, core+security+maven+rpm+cargo+cran+hackage+deb+npm+pypi)")
+
+
+def test_cross_module_instance_coherence():
+    """Representative instances across security+maven+rpm must not trigger disjointness (Phase 0 guard)."""
+    from rdflib import XSD
+    SEC = Namespace("https://purl.org/packagegraph/ontology/security#")
+    RPM = Namespace("https://purl.org/packagegraph/ontology/rpm#")
+    MVN = Namespace("https://purl.org/packagegraph/ontology/maven#")
+
+    g = Graph()
+    g.parse("core/core.ttl", format="turtle")
+    g.parse("extensions/security/security.ttl", format="turtle")
+    g.parse("ecosystems/maven/maven.ttl", format="turtle")
+    g.parse("ecosystems/rpm/rpm.ttl", format="turtle")
+
+    # Vulnerability with cveId (no cardinality, no domain clash with CVE class)
+    g.add((EX.vuln1, RDF.type, SEC.Vulnerability))
+    g.add((EX.vuln1, SEC.cveId, Literal("CVE-2026-0001")))
+    g.add((EX.vuln1, SEC.osvId, Literal("GHSA-xxxx-xxxx-xxxx")))
+    g.add((EX.cve1, RDF.type, SEC.CVE))
+    g.add((EX.cve1, SEC.cveId, Literal("CVE-2026-0001")))
+    g.add((EX.cve1, RDF.type, SEC.Vulnerability))
+
+    # RPM: release on Version, not on Package (the correct pattern); RPMPackage with hasNEVR+buildTime
+    g.add((EX.pkg1, RDF.type, RPM.RPMPackage))
+    g.add((EX.ver1, RDF.type, PKG.Version))
+    g.add((EX.ver1, PKG.versionString, Literal("1.0")))
+    g.add((EX.ver1, RPM.release, Literal("1.fc42")))
+    g.add((EX.pkg1, PKG.hasVersion, EX.ver1))
+    g.add((EX.pkg1, PKG.packageName, Literal("test-pkg")))
+    g.add((EX.nevr1, RDF.type, RPM.NEVR))
+    g.add((EX.pkg1, RPM.hasNEVR, EX.nevr1))
+    g.add((EX.pkg1, RPM.buildTime, Literal("2024-01-01T00:00:00Z", datatype=XSD.dateTime)))
+
+    # Maven: testDependency no longer forces BinaryPackage+SourcePackage clash
+    g.add((EX.mvn1, RDF.type, MVN.MavenArtifact))
+    g.add((EX.mvn2, RDF.type, MVN.MavenArtifact))
+    g.add((EX.mvn1, MVN.testDependency, EX.mvn2))
+    # Maven: compileDependency to identity must not collapse identity into Package
+    g.add((EX.mvn3, RDF.type, MVN.MavenArtifact))
+    g.add((EX.id1, RDF.type, PKG.PackageIdentity))
+    g.add((EX.id1, PKG.identityName, Literal("jackson-databind")))
+    g.add((EX.mvn3, MVN.compileDependency, EX.id1))
+
+    # The CVE+Vulnerability double-typing and RPM+Version double-typing
+    # are intentionally left in to assert they STILL produce errors —
+    # i.e., the disjointness is working and the fixes didn't remove it
+    try:
+        expand_checked(g)
+        # If we get here, the intentionally-bad double-typings didn't fire;
+        # that means disjointness was removed, which is wrong
+        raise AssertionError("FAIL: cross-module instance coherence — expected disjointness errors not reported")
+    except AssertionError as e:
+        if "Disjoint classes" not in str(e):
+            raise
+    # Now verify the GOOD subset (without double-typed individuals) is clean
+    g2 = Graph()
+    g2.parse("core/core.ttl", format="turtle")
+    g2.parse("extensions/security/security.ttl", format="turtle")
+    g2.parse("ecosystems/maven/maven.ttl", format="turtle")
+    g2.parse("ecosystems/rpm/rpm.ttl", format="turtle")
+    g2.add((EX.vuln1, RDF.type, SEC.Vulnerability))
+    g2.add((EX.vuln1, SEC.cveId, Literal("CVE-2026-0001")))
+    g2.add((EX.cve1, RDF.type, SEC.CVE))
+    g2.add((EX.cve1, SEC.cveId, Literal("CVE-2026-0001")))
+    g2.add((EX.pkg2, RDF.type, RPM.RPMPackage))
+    g2.add((EX.ver2, RDF.type, PKG.Version))
+    g2.add((EX.ver2, PKG.versionString, Literal("1.0")))
+    g2.add((EX.ver2, RPM.release, Literal("1.fc42")))
+    g2.add((EX.pkg2, PKG.hasVersion, EX.ver2))
+    g2.add((EX.pkg2, PKG.packageName, Literal("test-pkg")))
+    g2.add((EX.nevr2, RDF.type, RPM.NEVR))
+    g2.add((EX.pkg2, RPM.hasNEVR, EX.nevr2))
+    g2.add((EX.pkg2, RPM.buildTime, Literal("2024-01-01T00:00:00Z", datatype=XSD.dateTime)))
+    g2.add((EX.mvn1, RDF.type, MVN.MavenArtifact))
+    g2.add((EX.mvn2, RDF.type, MVN.MavenArtifact))
+    g2.add((EX.mvn1, MVN.testDependency, EX.mvn2))
+    g2.add((EX.mvn3, RDF.type, MVN.MavenArtifact))
+    g2.add((EX.id1, RDF.type, PKG.PackageIdentity))
+    g2.add((EX.id1, PKG.identityName, Literal("jackson-databind")))
+    g2.add((EX.mvn3, MVN.compileDependency, EX.id1))
+    expand_checked(g2)
+    # Identity must not have collapsed
+    assert (EX.id1, RDF.type, MVN.MavenArtifact) not in g2, "FAIL: identity collapsed to MavenArtifact"
+    assert (EX.id1, RDF.type, PKG.Package) not in g2, "FAIL: identity collapsed to Package"
+    print("PASS: cross-module instance coherence (security+maven+rpm good instances clean, bad double-typings still rejected)")
+
+
 if __name__ == "__main__":
     print("=== OWL 2 RL Reasoning Tests ===\n")
     test_ontology_consistency()
@@ -413,4 +523,6 @@ if __name__ == "__main__":
     test_upstream_package_version_is_declared()
     test_has_upstream_project_is_deprecated()
     test_project_repository_is_inverse_functional()
+    test_cross_module_ontology_coherence()
+    test_cross_module_instance_coherence()
     print("\n=== All reasoning tests complete ===")

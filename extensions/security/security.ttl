@@ -378,9 +378,8 @@ sec:advisoryId a owl:DatatypeProperty,
 
 sec:cveId a owl:DatatypeProperty ;
     rdfs:label "CVE identifier"@en ;
-    IAO:0000115 "The unique Common Vulnerabilities and Exposures identifier."@en ;
-    rdfs:comment "The unique CVE identifier for the vulnerability"@en ;
-    rdfs:domain sec:Vulnerability ;
+    IAO:0000115 "The unique Common Vulnerabilities and Exposures identifier. Applicable to both sec:Vulnerability and sec:CVE records."@en ;
+    rdfs:comment "The unique CVE identifier for the vulnerability or CVE entity"@en ;
     rdfs:isDefinedBy sec: ;
     rdfs:range xsd:string .
 
@@ -492,10 +491,7 @@ sec:Vulnerability a owl:Class ;
     rdfs:comment "A known security vulnerability identified by a CVE record. Cross-references SPDX 3.0 Vulnerability concept but models additional OSV-aligned version ranges and provenance chains not present in SPDX."@en ;
     rdfs:isDefinedBy sec: ;
     rdfs:seeAlso spdx:Vulnerability ;
-    rdfs:subClassOf [ a owl:Restriction ;
-            owl:cardinality 1 ;
-            owl:onProperty sec:cveId ],
-        owl:Thing .
+    rdfs:subClassOf owl:Thing .
 
 sec: a owl:Ontology ;
     rdfs:isDefinedBy sec: ;

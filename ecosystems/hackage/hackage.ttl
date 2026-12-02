@@ -24,7 +24,7 @@ hackage:buildDepends a owl:ObjectProperty ;
     IAO:0000115 "A build-depends dependency required to compile the package."@en ;
     rdfs:domain hackage:HackagePackage ;
     rdfs:isDefinedBy hackage: ;
-    rdfs:range hackage:HackagePackage ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:dependsOn .
 
 hackage:category a owl:DatatypeProperty ;

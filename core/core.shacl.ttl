@@ -135,7 +135,7 @@ pkg:DependencyShape a sh:NodeShape ;
             sh:message "A dependency must have exactly one target package entity."@en ;
             sh:minCount 1 ;
             sh:path pkg:dependencyTarget ],
-        [ sh:in ( pkg:dependsOn pkg:buildDependsOn pkg:recommends pkg:suggests pkg:enhances pkg:supplements pkg:checkRequires pkg:preDepends pkg:conflicts ) ;
+        [ sh:in ( pkg:dependsOn pkg:buildDependsOn pkg:recommends pkg:suggests pkg:enhances pkg:supplements pkg:checkRequires pkg:preDepends ) ;
             sh:maxCount 1 ;
             sh:message "Dependency type must be a property URI from the dependency property hierarchy."@en ;
             sh:nodeKind sh:IRI ;
