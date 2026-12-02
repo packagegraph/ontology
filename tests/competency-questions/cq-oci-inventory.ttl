@@ -1,0 +1,56 @@
+@prefix ex: <https://example.org/oci-inventory/> .
+@prefix oci: <https://purl.org/packagegraph/ontology/oci#> .
+@prefix pkg: <https://purl.org/packagegraph/ontology/core#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# In an OCI manifest, each layers[] entry has its own position. A blob can
+# occur at several positions, including more than once in the same array.
+ex:complete a oci:ImageManifest ; oci:platformOs "linux" ;
+    oci:imageDigest "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" ;
+    oci:hasLayerDescriptor ex:first, ex:repeat .
+ex:partial a oci:ImageManifest ; oci:platformOs "linux" ;
+    oci:imageDigest "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" ;
+    oci:hasLayerDescriptor ex:base, ex:last .
+ex:first a oci:LayerDescriptor ; oci:descriptorLayer ex:shared ; oci:descriptorIndex 0 .
+ex:repeat a oci:LayerDescriptor ; oci:descriptorLayer ex:shared ; oci:descriptorIndex 1 .
+ex:base a oci:LayerDescriptor ; oci:descriptorLayer ex:other ; oci:descriptorIndex 0 .
+ex:last a oci:LayerDescriptor ; oci:descriptorLayer ex:shared ; oci:descriptorIndex 1 .
+ex:shared a oci:ImageLayer ;
+    oci:compressedDigest "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" .
+ex:other a oci:ImageLayer ;
+    oci:compressedDigest "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd" .
+
+ex:dbOnly a oci:ImageManifest ;
+    oci:imageDigest "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" ;
+    oci:hasLayer ex:legacyBlob .
+ex:legacyBlob a oci:ImageLayer ; oci:layerIndex 0 ; oci:containsFile ex:historicalFile .
+ex:historicalFile a pkg:InstalledFile ; pkg:installedFilePath "/opt/historical.jar" .
+
+ex:scan a pkg:DataSnapshot ; rdfs:label "fixture scan" ;
+    pkg:snapshotSource "inventory fixture" ; pkg:snapshotTimestamp "2026-12-02T00:00:00Z"^^xsd:dateTime .
+ex:osPackage a pkg:BinaryPackage ; pkg:packageName "sample" ; pkg:hasVersion ex:version .
+ex:version a pkg:Version ; pkg:versionString "1.0" .
+ex:liveFile a pkg:InstalledFile ; pkg:installedFilePath "/opt/application.jar" .
+ex:liveMember a pkg:InstalledFile ; pkg:installedFilePath "/opt/application.jar" ;
+    pkg:fileSubpath "lib/utility.jar" .
+
+ex:db a oci:InventoryObservation ; oci:inventoryManifest ex:complete ;
+    oci:inventoryScope oci:scope-os-packages ; oci:inventoryComplete true ;
+    oci:inventorySnapshot ex:scan ; oci:inventoryMethod "fixture/1" .
+ex:files a oci:InventoryObservation ; oci:inventoryManifest ex:complete ;
+    oci:inventoryScope oci:scope-merged-files ; oci:inventoryComplete true ;
+    oci:inventorySnapshot ex:scan ; oci:inventoryMethod "fixture/1" .
+ex:members a oci:InventoryObservation ; oci:inventoryManifest ex:complete ;
+    oci:inventoryScope oci:scope-nested-archives ; oci:inventoryComplete true ;
+    oci:inventorySnapshot ex:scan ; oci:inventoryMethod "fixture/1" .
+
+ex:fileSample a oci:InventoryObservation ; oci:inventoryManifest ex:partial ;
+    oci:inventoryScope oci:scope-merged-files ; oci:inventoryComplete false ;
+    oci:inventorySnapshot ex:scan ; oci:inventoryMethod "fixture/1" ; oci:observedFile ex:liveFile .
+ex:memberSample a oci:InventoryObservation ; oci:inventoryManifest ex:partial ;
+    oci:inventoryScope oci:scope-nested-archives ; oci:inventoryComplete false ;
+    oci:inventorySnapshot ex:scan ; oci:inventoryMethod "fixture/1" ; oci:observedFile ex:liveMember .
+ex:onlyDb a oci:InventoryObservation ; oci:inventoryManifest ex:dbOnly ;
+    oci:inventoryScope oci:scope-os-packages ; oci:inventoryComplete true ;
+    oci:inventorySnapshot ex:scan ; oci:inventoryMethod "fixture/1" ; oci:observedPackage ex:osPackage .

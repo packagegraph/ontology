@@ -20,3 +20,134 @@ oci:ImageLayerShape a sh:NodeShape ;
         [ sh:datatype xsd:string ; sh:maxCount 1 ; sh:message "compressedDigest at most one."@en ; sh:path oci:compressedDigest ],
         [ sh:datatype xsd:string ; sh:message "whiteoutFor markers (zero or more) must be strings."@en ; sh:path oci:whiteoutFor ] ;
     sh:targetClass oci:ImageLayer .
+
+oci:ManifestDescriptorShape a sh:NodeShape ;
+    sh:targetSubjectsOf oci:hasLayerDescriptor ;
+    sh:property [ sh:path oci:hasLayerDescriptor ; sh:class oci:LayerDescriptor ] ;
+    sh:sparql [
+        sh:message "Two layer descriptors in the same manifest cannot occupy the same position."@en ;
+        sh:select """
+            PREFIX oci: <https://purl.org/packagegraph/ontology/oci#>
+            SELECT DISTINCT $this WHERE {
+              $this oci:hasLayerDescriptor ?first, ?second .
+              ?first oci:descriptorIndex ?i .
+              ?second oci:descriptorIndex ?j .
+              FILTER (!sameTerm(?first, ?second) && ?i = ?j)
+            }
+        """
+    ] .
+
+oci:LayerDescriptorShape a sh:NodeShape ;
+    sh:targetClass oci:LayerDescriptor ;
+    sh:targetObjectsOf oci:hasLayerDescriptor, oci:layerInstallDescriptor ;
+    sh:targetSubjectsOf oci:descriptorLayer, oci:descriptorIndex ;
+    sh:property [
+        sh:path [ sh:inversePath oci:hasLayerDescriptor ] ;
+        sh:minCount 1 ; sh:maxCount 1 ; sh:node oci:PlatformManifestShape ;
+        sh:message "A layer descriptor belongs to exactly one manifest."@en
+    ], [
+        sh:path oci:descriptorLayer ; sh:minCount 1 ; sh:maxCount 1 ; sh:class oci:ImageLayer ;
+        sh:not [ sh:or ( [ sh:class oci:LayerDescriptor ] [ sh:class oci:ImageManifest ] [ sh:class oci:ImageIndex ] ) ] ;
+        sh:message "A layer descriptor references exactly one layer blob."@en
+    ], [
+        sh:path oci:descriptorIndex ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:integer ; sh:minInclusive 0 ;
+        sh:message "A layer descriptor needs one zero-based integer position."@en
+    ] .
+
+oci:LayerInstallDescriptorShape a sh:NodeShape ;
+    sh:targetSubjectsOf oci:layerInstallDescriptor ;
+    sh:property [ sh:path oci:layerInstallDescriptor ; sh:class oci:LayerDescriptor ; sh:minCount 1 ; sh:maxCount 1 ],
+        [ sh:path oci:layerInstallPackage ; sh:class pkg:Package ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:sparql [
+        sh:message "A layer installation must agree with the manifest and blob of its descriptor."@en ;
+        sh:select """
+            PREFIX oci: <https://purl.org/packagegraph/ontology/oci#>
+            SELECT DISTINCT $this WHERE {
+              { $this oci:layerInstallDescriptor ?d ; oci:layerInstallImage ?reported .
+                ?owner oci:hasLayerDescriptor ?d . FILTER (!sameTerm(?reported, ?owner)) }
+              UNION
+              { $this oci:layerInstallDescriptor/oci:descriptorLayer ?blob ; oci:layerInstallLayer ?reported .
+                FILTER (!sameTerm(?reported, ?blob)) }
+            }
+        """
+    ] .
+
+oci:PlatformManifestShape a sh:NodeShape ;
+    sh:class oci:ImageManifest ;
+    sh:not [ sh:or ( [ sh:class oci:ImageLayer ] [ sh:class oci:ImageIndex ] [ sh:class oci:LayerDescriptor ] ) ] .
+
+# Require a digest for the subject of a final inventory even when historical
+# manifest metadata elsewhere in the graph contains only a tag.
+oci:InventoryManifestShape a sh:NodeShape ;
+    sh:node oci:PlatformManifestShape ;
+    sh:property [
+        sh:path oci:imageDigest ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ;
+        sh:pattern "^[a-z0-9]+([+._-][a-z0-9]+)*:[a-zA-Z0-9=_-]+$" ;
+        sh:or (
+            [ sh:pattern "^sha256:[a-f0-9]{64}$" ]
+            [ sh:pattern "^sha512:[a-f0-9]{128}$" ]
+            [ sh:not [ sh:pattern "^sha(256|512):" ] ]
+        ) ;
+        sh:message "Final inventory requires the content digest of its platform manifest."@en
+    ] .
+
+oci:InventoryObservationShape a sh:NodeShape ;
+    sh:targetClass oci:InventoryObservation ;
+    sh:targetSubjectsOf oci:inventoryManifest, oci:inventorySnapshot, oci:inventoryMethod,
+        oci:inventoryScope, oci:inventoryComplete, oci:observedPackage, oci:observedFile ;
+    sh:property [
+        sh:path oci:inventoryManifest ; sh:minCount 1 ; sh:maxCount 1 ; sh:node oci:InventoryManifestShape
+    ], [
+        sh:path oci:inventorySnapshot ; sh:minCount 1 ; sh:maxCount 1 ; sh:class pkg:DataSnapshot ;
+        sh:node [
+            sh:property [ sh:path pkg:snapshotSource ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S" ],
+                [ sh:path pkg:snapshotTimestamp ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ]
+        ] ;
+        sh:message "An inventory observation needs one snapshot with a source and collection time."@en
+    ], [
+        sh:path oci:inventoryMethod ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "\\S"
+    ], [
+        sh:path oci:inventoryScope ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( oci:scope-os-packages oci:scope-merged-files oci:scope-nested-archives )
+    ], [
+        sh:path oci:inventoryComplete ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:boolean
+    ], [
+        sh:path oci:observedFile ; sh:class pkg:InstalledFile ;
+        sh:node [ sh:property [ sh:path pkg:installedFilePath ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ]
+    ], [
+        sh:path oci:observedPackage ; sh:class pkg:Package ;
+        sh:not [ sh:class pkg:PackageIdentity ] ;
+        sh:node [ sh:property [ sh:path pkg:hasVersion ; sh:minCount 1 ; sh:maxCount 1 ;
+            sh:nodeKind sh:BlankNodeOrIRI ; sh:class pkg:Version ;
+            sh:node [ sh:property [ sh:path pkg:versionString ; sh:minCount 1 ; sh:maxCount 1 ;
+                sh:datatype xsd:string ; sh:pattern "\\S" ] ] ] ] ;
+        sh:message "An observed OS package must identify one version record with one nonblank version string."@en
+    ] ;
+    sh:or (
+        [ sh:property [ sh:path oci:inventoryScope ; sh:hasValue oci:scope-os-packages ],
+                [ sh:path oci:observedFile ; sh:maxCount 0 ] ]
+        [ sh:property [ sh:path oci:inventoryScope ; sh:hasValue oci:scope-merged-files ],
+                [ sh:path oci:observedPackage ; sh:maxCount 0 ],
+                [ sh:path oci:observedFile ; sh:node [ sh:property [ sh:path pkg:fileSubpath ; sh:maxCount 0 ] ] ] ]
+        [ sh:property [ sh:path oci:inventoryScope ; sh:hasValue oci:scope-nested-archives ],
+                [ sh:path oci:observedPackage ; sh:maxCount 0 ],
+                [ sh:path oci:observedFile ;
+                  sh:node [ sh:property [ sh:path pkg:fileSubpath ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ] ] ]
+    ) ;
+    sh:message "OS database observations report packages. Filesystem observations report surviving paths. Archive observations also report member subpaths."@en ;
+    sh:sparql [
+        sh:message "A Linux merged-files observation needs a normalized absolute directory-entry path for each regular file."@en ;
+        sh:select """
+            PREFIX oci: <https://purl.org/packagegraph/ontology/oci#>
+            PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+            SELECT $this ?value WHERE {
+              $this oci:inventoryManifest/oci:platformOs "linux" ; oci:inventoryScope oci:scope-merged-files ;
+                    oci:observedFile/pkg:installedFilePath ?value .
+              BIND(STR(?value) AS ?path)
+              BIND(CONCAT(?path, "/") AS ?components)
+              FILTER (!STRSTARTS(?path, "/") || STRENDS(?path, "/") || CONTAINS(?path, "//") ||
+                      CONTAINS(?components, "/./") || CONTAINS(?components, "/../"))
+            }
+        """
+    ] .
