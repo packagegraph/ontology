@@ -16,6 +16,7 @@ NS_TO_PATH = {
     "https://purl.org/packagegraph/ontology/attestation#": "extensions/attestation/attestation.ttl",
     "https://purl.org/packagegraph/ontology/taxonomy#": "extensions/taxonomy/taxonomy.ttl",
     "https://purl.org/packagegraph/ontology/rpm#": "ecosystems/rpm/rpm.ttl",
+    "https://purl.org/packagegraph/ontology/oci#": "ecosystems/oci/oci.ttl",
 }
 
 MODULE_DIRS = {

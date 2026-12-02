@@ -412,10 +412,11 @@ def test_cross_module_ontology_coherence():
         "ecosystems/deb/deb.ttl",
         "ecosystems/npm/npm.ttl",
         "ecosystems/pypi/pypi.ttl",
+        "ecosystems/oci/oci.ttl",
     ]:
         g.parse(mod, format="turtle")
     expand_checked(g)
-    print(f"PASS: cross-module ontology coherence ({len(g)} triples, core+security+maven+rpm+cargo+cran+hackage+deb+npm+pypi)")
+    print(f"PASS: cross-module ontology coherence ({len(g)} triples, core+security+maven+rpm+cargo+cran+hackage+deb+npm+pypi+oci)")
 
 
 def test_cross_module_instance_coherence():
