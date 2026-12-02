@@ -205,7 +205,7 @@ sec:EPSSAssessmentShape a sh:NodeShape ;
     sh:targetClass sec:EPSSAssessment .
 
 sec:VulnerabilityAssessmentShape a sh:NodeShape ;
-    sh:property [ sh:path sec:assessmentSubject ; sh:minCount 1 ; sh:maxCount 1 ; sh:or ( [ sh:class prov:Entity ] [ sh:class <https://purl.org/packagegraph/ontology/oci#ImageManifest> ] [ sh:class <https://purl.org/packagegraph/ontology/oci#ImageIndex> ] [ sh:class <https://purl.org/packagegraph/ontology/oci#ImageLayer> ] ) ; sh:message "An assessment must have exactly one subject (Package or OCI image/layer)."@en ],
+    sh:property [ sh:path sec:assessmentSubject ; sh:minCount 1 ; sh:maxCount 1 ; sh:or ( [ sh:class pkg:Package ] [ sh:class <https://purl.org/packagegraph/ontology/oci#ImageManifest> ] [ sh:class <https://purl.org/packagegraph/ontology/oci#ImageIndex> ] [ sh:class <https://purl.org/packagegraph/ontology/oci#ImageLayer> ] ) ; sh:message "An assessment must have exactly one subject (Package or OCI image/layer)."@en ],
         [ sh:path sec:assessesVulnerability ; sh:minCount 1 ; sh:maxCount 1 ; sh:class sec:Vulnerability ; sh:message "An assessment must assess exactly one vulnerability."@en ],
         [ sh:path sec:assessmentStatus ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( sec:status-affected sec:status-not-affected sec:status-fixed sec:status-under-investigation sec:status-unknown ) ; sh:message "Status must be one of affected/not_affected/fixed/under_investigation/unknown."@en ],
         [ sh:path sec:assessedAt ; sh:datatype xsd:dateTime ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "An assessment must have exactly one assessedAt."@en ],

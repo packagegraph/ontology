@@ -114,7 +114,9 @@ pacman:checkdepends a owl:ObjectProperty ;
     rdfs:comment "Test-time dependency"@en ;
     rdfs:domain pacman:PKGBUILD ;
     rdfs:isDefinedBy pacman: ;
-    rdfs:range pkg:PackageEntity ;
+    rdfs:range pkg:PackageEntity .
+
+pacman:community a pacman:PacmanRepository ;
     rdfs:label "community"@en ;
     rdfs:comment "Community Arch Linux repository"@en .
 
@@ -147,7 +149,7 @@ pacman:epoch a owl:DatatypeProperty,
     rdfs:comment "The epoch version number for version comparison override"@en ;
     rdfs:domain pkg:Version ;
     rdfs:isDefinedBy pacman: ;
-    rdfs:range pkg:PackageEntity ;
+    rdfs:range xsd:int ;
     rdfs:subPropertyOf pkg:epoch .
 
 pacman:extra a pacman:PacmanRepository ;
@@ -242,7 +244,9 @@ pacman:optdepends a owl:ObjectProperty ;
     rdfs:comment "Optional dependency"@en ;
     rdfs:domain pacman:PacmanPackage ;
     rdfs:isDefinedBy pacman: ;
-    rdfs:range pkg:PackageEntity ;
+    rdfs:range pkg:PackageEntity .
+
+pacman:options a owl:DatatypeProperty ;
     rdfs:label "options"@en ;
     IAO:0000115 "Build-time options that control how the package is compiled and processed, such as stripping symbols or including documentation."@en ;
     rdfs:comment "Build options (e.g., !strip, !docs)"@en ;
@@ -354,7 +358,9 @@ pacman:repoSignature a owl:DatatypeProperty ;
     rdfs:comment "GPG signature for repository verification"@en ;
     rdfs:domain pacman:PacmanRepository ;
     rdfs:isDefinedBy pacman: ;
-    rdfs:range pkg:PackageEntity ;
+    rdfs:range xsd:string .
+
+pacman:sha1sums a owl:DatatypeProperty ;
     rdfs:label "SHA1 checksums"@en ;
     IAO:0000115 "SHA-1 hash values used to verify the integrity of source files, though SHA-1 is considered cryptographically weak."@en ;
     rdfs:comment "SHA1 checksums for source files"@en ;

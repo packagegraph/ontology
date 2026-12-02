@@ -1737,7 +1737,7 @@ xsd:date a rdfs:Datatype .
     rdfs:isDefinedBy : ;
     rdfs:range :PackageEntity .
 
-::embeddedAs a owl:DatatypeProperty ;
+:embeddedAs a owl:DatatypeProperty ;
     owl:deprecated true ;
     rdfs:label "embedded as"@en ;
     IAO:0000115 "How the embedded package is contained: shaded, relocated, uber-jar, vendored, static-link (DEPRECATED in favor of reified EmbeddedPackage)."@en ;
@@ -1746,7 +1746,7 @@ xsd:date a rdfs:Datatype .
     rdfs:isDefinedBy : ;
     rdfs:range xsd:string .
 
-::embeddedPath a owl:DatatypeProperty ;
+:embeddedPath a owl:DatatypeProperty ;
     owl:deprecated true ;
     rdfs:label "embedded path"@en ;
     IAO:0000115 "Archive or filesystem path of the embedded artifact (DEPRECATED in favor of reified EmbeddedPackage)."@en ;
@@ -1937,42 +1937,42 @@ xsd:date a rdfs:Datatype .
     rdfs:isDefinedBy : ;
     rdfs:range :DataSnapshot .
 
-::EmbeddedPackage a owl:Class ;
+:EmbeddedPackage a owl:Class ;
     rdfs:label "embedded package"@en ;
     IAO:0000115 "Reified containment: a specific embedding of one PackageEntity inside a container Package, correlating kind/path/layer per embedding without bag-property ambiguity. Replaces bare embeddedAs/embeddedPath bags."@en ;
     rdfs:comment "Reified embedding of a package inside a container"@en ;
     rdfs:isDefinedBy : ;
     rdfs:subClassOf owl:Thing .
 
-::embeddingContainer a owl:ObjectProperty ;
+:embeddingContainer a owl:ObjectProperty ;
     rdfs:label "embedding container"@en ;
     rdfs:comment "Container package for this embedding"@en ;
     rdfs:domain :EmbeddedPackage ;
     rdfs:isDefinedBy : ;
     rdfs:range :Package .
 
-::embeddingTarget a owl:ObjectProperty ;
+:embeddingTarget a owl:ObjectProperty ;
     rdfs:label "embedding target"@en ;
     rdfs:comment "Embedded package identity"@en ;
     rdfs:domain :EmbeddedPackage ;
     rdfs:isDefinedBy : ;
     rdfs:range :PackageEntity .
 
-::embeddingKind a owl:DatatypeProperty ;
+:embeddingKind a owl:DatatypeProperty ;
     rdfs:label "embedding kind"@en ;
     rdfs:comment "Kind of embedding (shaded, relocated, uber-jar, vendored, static-link)"@en ;
     rdfs:domain :EmbeddedPackage ;
     rdfs:isDefinedBy : ;
     rdfs:range xsd:string .
 
-::embeddingPath a owl:DatatypeProperty ;
+:embeddingPath a owl:DatatypeProperty ;
     rdfs:label "embedding path"@en ;
     rdfs:comment "Path of the embedded artifact inside container"@en ;
     rdfs:domain :EmbeddedPackage ;
     rdfs:isDefinedBy : ;
     rdfs:range xsd:string .
 
-::hasEmbedding a owl:ObjectProperty ;
+:hasEmbedding a owl:ObjectProperty ;
     rdfs:label "has embedding"@en ;
     rdfs:comment "Container has a reified embedding"@en ;
     rdfs:domain :Package ;
