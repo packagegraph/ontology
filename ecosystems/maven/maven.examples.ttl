@@ -66,6 +66,7 @@ ex:spring4shell-fixed a sec:RangeEvent ;
 
 # Ecosystem entity
 ex:maven-ecosystem a pkg:Ecosystem ;
+  skos:exactMatch maven:MavenEcosystem ;
   rdfs:label "Maven" .
 
 # ============================================================

@@ -1,0 +1,136 @@
+@prefix ex: <urn:impact:> .
+@prefix pkg: <https://purl.org/packagegraph/ontology/core#> .
+@prefix sec: <https://purl.org/packagegraph/ontology/security#> .
+@prefix mvn: <https://purl.org/packagegraph/ontology/maven#> .
+@prefix oci: <https://purl.org/packagegraph/ontology/oci#> .
+@prefix rpm: <https://purl.org/packagegraph/ontology/rpm#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Controlled observations about Jackson. Local build, assessment and issuer IRIs
+# are test controls. The two bounds and the 2.13.4.1 exception mirror GitLab.
+ex:snapshot a pkg:DataSnapshot ; rdfs:label "controlled inventory" ;
+    pkg:snapshotSource "CQ fixture" ; pkg:snapshotTimestamp "2026-12-02T00:00:00Z"^^xsd:dateTime .
+mvn:MavenEcosystem a pkg:Ecosystem ; rdfs:label "Maven" .
+ex:identity a pkg:PackageIdentity ; rdfs:label "Jackson Databind" ; pkg:upstreamEcosystem mvn:MavenEcosystem ;
+    pkg:identityName "com.fasterxml.jackson.core:jackson-databind" ;
+    pkg:purl "pkg:maven/com.fasterxml.jackson.core/jackson-databind"^^xsd:anyURI .
+ex:cve a sec:Vulnerability ; rdfs:label "CVE-2022-42003" ;
+    sec:cveEntity [ a sec:CVE ; sec:cveId "CVE-2022-42003" ; rdfs:label "CVE-2022-42003" ] ;
+    sec:hasAffectedRange ex:branch12, ex:branch13 ; sec:affectsPackage ex:rpmIdentity ;
+    sec:hasCVSSScore [ sec:baseScore 7.5 ; sec:cvssVersion "3.1" ] .
+ex:branch12 a sec:AffectedRange ; sec:affectsIdentity ex:identity ;
+    sec:versionScheme "Maven ComparableVersion" ; sec:rangeType sec:range-ecosystem ;
+    sec:lowerBound "2.4.0-rc1" ; sec:lowerBoundInclusive true ;
+    sec:upperBound "2.12.7.1" ; sec:upperBoundInclusive false .
+ex:branch13 a sec:AffectedRange ; sec:affectsEcosystem mvn:MavenEcosystem ;
+    sec:affectsPackageName "com.fasterxml.jackson.core:jackson-databind" ;
+    sec:versionScheme "Maven ComparableVersion" ; sec:rangeType sec:range-ecosystem ;
+    sec:lowerBound "2.13.0" ; sec:lowerBoundInclusive true ;
+    sec:upperBound "2.13.4.2" ; sec:upperBoundInclusive false .
+ex:ghsa a sec:Vulnerability ; rdfs:label "GHSA-mhm7-754m-9p8w" ;
+    sec:osvId "GHSA-mhm7-754m-9p8w" ; sec:hasAffectedRange ex:ghsaRange .
+ex:ghsaRange a sec:AffectedRange ; sec:rangeType sec:range-ecosystem ;
+    sec:affectsPurl "pkg:maven/com.fasterxml.jackson.core/jackson-databind"^^xsd:anyURI ;
+    sec:affectedVersionString "2.18.8" .
+
+ex:jar a pkg:Package ; pkg:isVersionOf ex:identity ; pkg:hasVersion [ pkg:versionString "2.13.3" ] .
+ex:exception a pkg:Package ; pkg:isVersionOf ex:identity ; pkg:hasVersion [ pkg:versionString "2.13.4.1" ] .
+ex:updated a pkg:Package ; pkg:isVersionOf ex:identity ; pkg:hasVersion [ pkg:versionString "2.13.4.2" ] .
+ex:unexamined a pkg:Package ; pkg:isVersionOf ex:identity ; pkg:hasVersion [ pkg:versionString "2.13.4" ] .
+ex:match a sec:RangeMatch ; sec:matchedPackage ex:jar ; sec:matchedRange ex:branch13 ;
+    sec:measurementMethod "Maven ComparableVersion" ; sec:measurementSnapshot ex:snapshot ;
+    prov:generatedAtTime "2026-12-02T00:00:00Z"^^xsd:dateTime ; prov:wasAttributedTo ex:analyst ; prov:wasDerivedFrom ex:advisory .
+ex:exceptionMatch a sec:RangeMatch ; sec:matchedPackage ex:exception ; sec:matchedRange ex:branch13 ;
+    sec:measurementMethod "Maven ComparableVersion" ; sec:measurementSnapshot ex:snapshot ;
+    prov:generatedAtTime "2026-12-02T00:00:00Z"^^xsd:dateTime ; prov:wasAttributedTo ex:analyst ; prov:wasDerivedFrom ex:advisory .
+ex:exceptionDisposition a sec:AttributedAssessment ; sec:assessmentSubject ex:exception ;
+    sec:assessesVulnerability ex:cve ; sec:assessmentStatus sec:status-fixed ;
+    sec:assessmentMethod "vendor release notes" ; sec:assessedAgainstSnapshot ex:snapshot ;
+    sec:assessedAt "2026-12-02T00:00:00Z"^^xsd:dateTime ; prov:wasAttributedTo ex:publisher ; prov:wasDerivedFrom ex:notes .
+
+ex:fedora pkg:hasRelease ex:f43 ; pkg:distributionName "Fedora" ; rdfs:label "Fedora" .
+ex:f43 pkg:releaseVersion "43" ; pkg:releaseCodename "43" ; pkg:repoType "updates" ;
+    pkg:partOfDistribution ex:fedora ; rdfs:label "Fedora 43" .
+ex:rpmIdentity a pkg:PackageIdentity ; pkg:identityName "jackson-databind" ; rdfs:label "Jackson RPM" .
+ex:rpmOld a pkg:Package ; pkg:isVersionOf ex:rpmIdentity ; pkg:partOfRelease ex:f43 ; pkg:packageName "jackson-databind" ;
+    pkg:hasVersion [ pkg:versionString "2.12.7-1" ] .
+ex:rpmPatched a pkg:Package ; pkg:isVersionOf ex:rpmIdentity ; pkg:partOfRelease ex:f43 ;
+    pkg:packageName "jackson-databind" ; pkg:hasVersion ex:patchedVersion ; prov:wasGeneratedBy ex:patch .
+ex:patchedVersion a pkg:Version ; pkg:versionString "2.12.7-2" ; sec:patchProducedVersion ex:patch .
+ex:sibling a pkg:Package ; pkg:isVersionOf ex:rpmIdentity ; pkg:partOfRelease ex:f43 ;
+    pkg:packageName "jackson-databind" ; pkg:hasVersion ex:patchedVersion .
+ex:patch a sec:PatchActivity ; sec:patchAddresses ex:cve .
+ex:rpmUnknown a pkg:Package ; pkg:isVersionOf ex:rpmIdentity ; pkg:partOfRelease ex:f43 ;
+    pkg:packageName "jackson-databind" ; pkg:hasVersion [ pkg:versionString "2.12.7-3" ; sec:patchProducedVersion [ sec:patchAddresses ex:otherFlaw ] ] .
+ex:rpmAssessment a sec:AttributedAssessment ; sec:assessmentSubject ex:rpmOld ; sec:assessesVulnerability ex:cve ;
+    sec:assessmentStatus sec:status-affected ; sec:assessmentMethod "vendor analysis" ; sec:assessedAgainstSnapshot ex:snapshot ;
+    sec:assessedAt "2026-12-02T00:00:00Z"^^xsd:dateTime ; prov:wasAttributedTo ex:vendor ; prov:wasDerivedFrom ex:advisory .
+ex:patchDisposition a sec:AttributedAssessment ; sec:assessmentSubject ex:rpmPatched ; sec:assessesVulnerability ex:cve ;
+    sec:assessmentStatus sec:status-fixed ; sec:assessmentMethod "vendor build disposition" ; sec:assessedAgainstSnapshot ex:snapshot ;
+    sec:assessedAt "2026-12-02T00:00:00Z"^^xsd:dateTime ; prov:wasAttributedTo ex:vendor ; prov:wasDerivedFrom ex:patch .
+ex:advisory sec:advisoryId "example-1" ; sec:addressesVulnerability ex:cve, ex:otherFlaw ; sec:advisoryForPackage ex:rpmOld, ex:rpmUnknown .
+ex:otherFlaw a sec:Vulnerability ; rdfs:label "separate issue" .
+
+# Two distinct resolver outputs share the same intermediate package node.
+ex:rootA a mvn:MavenArtifact ; mvn:groupId "test" ; mvn:artifactId "root-a" ; pkg:hasVersion [ pkg:versionString "1" ] .
+ex:rootB a mvn:MavenArtifact ; mvn:groupId "test" ; mvn:artifactId "root-b" ; pkg:hasVersion [ pkg:versionString "1" ] .
+ex:testRoot a mvn:MavenArtifact ; mvn:groupId "test" ; mvn:artifactId "test-only" ; pkg:hasVersion [ pkg:versionString "1" ] .
+ex:starter a pkg:Package ; pkg:hasVersion [ pkg:versionString "2.7.3" ] .
+ex:runA a pkg:DependencyResolution, pkg:ScopedDependencyResolution ; pkg:resolvedForRoot ex:rootA ;
+    pkg:resolutionScope mvn:RuntimeClasspath ; pkg:resolutionComplete true ; prov:wasDerivedFrom ex:capturedA ;
+    pkg:resolvedAgainstSnapshot ex:snapshot ; pkg:resolvedByMethod "Maven 3" ; pkg:hasResolvedEdge
+    [ pkg:resolvedFrom ex:rootA ; pkg:effectiveScope "compile" ; pkg:resolvedTo ex:starter ],
+    [ pkg:resolvedFrom ex:starter ; pkg:effectiveScope "runtime" ; pkg:resolvedTo ex:jar ] .
+ex:runB a pkg:DependencyResolution, pkg:ScopedDependencyResolution ; pkg:resolvedForRoot ex:rootB ;
+    pkg:resolutionScope mvn:RuntimeClasspath ; pkg:resolutionComplete true ; prov:wasDerivedFrom ex:capturedB ;
+    pkg:resolvedAgainstSnapshot ex:snapshot ; pkg:resolvedByMethod "Maven 3" ; pkg:hasResolvedEdge
+    [ pkg:resolvedFrom ex:rootB ; pkg:effectiveScope "compile" ; pkg:resolvedTo ex:starter ],
+    [ pkg:resolvedFrom ex:starter ; pkg:effectiveScope "runtime" ; pkg:resolvedTo ex:updated ] .
+ex:testRun a pkg:DependencyResolution, pkg:ScopedDependencyResolution ; pkg:resolvedForRoot ex:testRoot ;
+    pkg:resolvedAgainstSnapshot ex:snapshot ; pkg:resolvedByMethod "Maven 3" ; pkg:hasResolvedEdge
+    [ pkg:resolvedFrom ex:testRoot ; pkg:effectiveScope "test" ; pkg:resolvedTo ex:jar ] .
+
+ex:live a oci:ImageManifest ; oci:platformOs "linux" ; oci:imageDigest "sha256:0000000000000000000000000000000000000000000000000000000000000001" ; oci:hasLayer ex:add .
+ex:removed a oci:ImageManifest ; oci:platformOs "linux" ; oci:imageDigest "sha256:0000000000000000000000000000000000000000000000000000000000000002" ; oci:hasLayer ex:add .
+ex:add a oci:ImageLayer ; oci:containsFile ex:oldFile .
+ex:oldFile a pkg:InstalledFile ; pkg:installedFilePath "/app/lib/jackson.jar" ; pkg:materializesPackage ex:jar .
+ex:merged a oci:InventoryObservation ; oci:inventoryManifest ex:live ; oci:inventorySnapshot ex:snapshot ;
+    oci:inventoryMethod "artifact-inventory/v1" ; oci:inventoryScope oci:scope-merged-files ; oci:inventoryComplete false ;
+    oci:observedFile ex:oldFile .
+ex:rpmDb a oci:InventoryObservation ; oci:inventoryManifest ex:removed ; oci:inventorySnapshot ex:snapshot ;
+    oci:inventoryMethod "rpmdb" ; oci:inventoryScope oci:scope-os-packages ; oci:inventoryComplete true ;
+    oci:observedPackage ex:rpmPatched, ex:vendorRPM, ex:docsRPM, ex:unknownRPM .
+
+# One vendor build has a product verdict. Another has only a capability claim.
+# The documentation sibling shares the vendor SRPM but supplies no JAR claim.
+ex:vendorRPM a rpm:BinaryRPM ; pkg:packageName "vendor-jackson" ;
+    pkg:hasVersion [ pkg:versionString "2.12.7" ; rpm:release "3" ] ;
+    rpm:sourceRPM "vendor-jackson-2.12.7-3.src.rpm" ; pkg:packagesUpstream ex:vendorClaim .
+ex:docsRPM a rpm:BinaryRPM ; pkg:packageName "vendor-jackson-javadoc" ;
+    pkg:hasVersion [ pkg:versionString "2.12.7" ; rpm:release "3" ] ; rpm:sourceRPM "vendor-jackson-2.12.7-3.src.rpm" .
+ex:unknownRPM a rpm:BinaryRPM ; pkg:packageName "other-jackson" ;
+    pkg:hasVersion [ pkg:versionString "2.12.7" ; rpm:release "7" ] ; pkg:packagesUpstream ex:otherClaim .
+ex:vendorClaim a pkg:QualifiedPackageCorrespondence ; pkg:correspondenceTarget ex:identity ;
+    pkg:claimKind "provides" ; pkg:correspondenceVersion "2.12.7" ; pkg:correspondenceMethod "RPM header/v1" ;
+    pkg:correspondenceEvidence "versioned Maven capability" ; pkg:correspondenceSnapshot ex:snapshot ;
+    pkg:correspondenceAssessedAt "2026-12-02T00:00:00Z"^^xsd:dateTime .
+ex:otherClaim a pkg:QualifiedPackageCorrespondence ; pkg:correspondenceTarget ex:identity ;
+    pkg:claimKind "provides" ; pkg:correspondenceVersion "2.12.7" ; pkg:correspondenceMethod "RPM header/v1" ;
+    pkg:correspondenceEvidence "versioned Maven capability" ; pkg:correspondenceSnapshot ex:snapshot ;
+    pkg:correspondenceAssessedAt "2026-12-02T00:00:00Z"^^xsd:dateTime .
+ex:vendorDisposition a sec:AttributedAssessment ; sec:assessmentSubject ex:vendorRPM ; sec:assessesVulnerability ex:cve ;
+    sec:assessmentStatus sec:status-fixed ; sec:assessmentMethod "vendor product-level decision" ; sec:assessedAgainstSnapshot ex:snapshot ;
+    sec:assessedAt "2026-12-02T00:00:00Z"^^xsd:dateTime ; prov:wasAttributedTo ex:vendor ; prov:wasDerivedFrom ex:notes .
+
+ex:cve sec:blastRadius 81 .
+ex:twoRoots a prov:Collection ; prov:hadMember ex:rootA, ex:rootB ; rdfs:label "Two resolver roots in the comparison" .
+ex:unionCount a sec:BlastRadiusMeasurement ; sec:measuredVulnerability ex:cve ;
+    sec:measurementPopulation ex:twoRoots ; sec:measurementSnapshot ex:snapshot ; sec:measurementMethod "reachability over the union of the two recorded resolutions/v1" ;
+    sec:dependencyScope ex:unionOfResolutions ; sec:countingUnit ex:rootBuild ; sec:impactCount 2 ;
+    prov:generatedAtTime "2026-12-02T00:00:00Z"^^xsd:dateTime .
+ex:runtimeCount a sec:BlastRadiusMeasurement ; sec:measuredVulnerability ex:cve ;
+    sec:measurementPopulation ex:twoRoots ; sec:measurementSnapshot ex:snapshot ; sec:measurementMethod "runtime range membership/v1" ;
+    sec:dependencyScope ex:runtime ; sec:countingUnit ex:rootBuild ; sec:impactCount 1 ; sec:unresolvedCount 0 ;
+    prov:generatedAtTime "2026-12-02T00:00:00Z"^^xsd:dateTime .

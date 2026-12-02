@@ -217,7 +217,7 @@ def generate_html():
 
   <footer>
     <p>PackageGraph Ontology {version} &mdash; <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0 Universal</a></p>
-    <p>35 modules | 70+ classes | 29 ecosystems | 5 extensions | OWL 2 DL decidable | OntoClean compliant</p>
+    <p>OWL 2 ontology | SHACL validation | OWL 2 RL reasoning tests</p>
   </footer>
 </body>
 </html>""")

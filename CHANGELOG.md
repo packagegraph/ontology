@@ -15,10 +15,16 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `sec:RangeMatch` records a sourced positive version comparison for one concrete build. Named ranges require evidence of the native coordinate and ecosystem. `sec:normalizedPackageName` records a method's evaluated native comparison key when spelling differs. `sec:AttributedAssessment` records an issuer's product disposition and supporting records. An occurrence-specific assessment ties the copy to its package, its platform manifest and snapshot, or the layer in which an installation was observed. Different issuers can report different conclusions. A `not_affected` assessment accepts any of the five OpenVEX justifications or an impact statement.
 - `sec:BlastRadiusMeasurement` records a vulnerability, population, counting unit, dependency scope, versioned rule, snapshot, computation time, count and optional unresolved count.
 - `oci:LayerDescriptor` records each occurrence of a layer blob in a manifest. `oci:InventoryObservation` records coverage and positive witnesses for the final OS package database, merged files or nested archives of one platform manifest. An absence conclusion requires complete coverage in all relevant scopes and resolution of all relevant candidates.
+- `make test-cq` now exercises impact queries and regression fixtures for Maven classpath membership, vulnerability identifiers, product assessments, impact counts, surviving image files, inventory coverage, absence at an exact path, and installed RPM candidates. [CQ-MVN-09 through CQ-MVN-11 and CQ-SEC-09 through CQ-SEC-14](docs/competency-questions.md)
 
 ### Changed
 
 - `pkg:dependencyRelation` covers dependencies across phases and scopes. `pkg:directlyDependsOn` projects declaration targets under that broad relation. `pkg:dependsOn` is reserved for operational requirements. Rebuild materialized entailments from preserved assertions when upgrading. Existing explicitly asserted operational requirements retain their meaning.
+
+### Migration
+
+- Preserve historical range events, name-and-ecosystem ranges, base resolutions, packaging claims and basic assessments. To use name-based Maven ranges in identity queries, use the canonical Maven ecosystem IRI or record an explicit equivalence for the producer's ecosystem identifier. Historical correspondence and edge records can stand alone or be shared. When publishing a qualified inventory, give each qualified claim one owning package and each scoped run its own edge occurrences. Record the source evidence, scope and snapshot. A capability remains evidence of the advertised upstream coordinate. A separate vendor assessment determines the reported disposition of the RPM build.
+- The deprecated `sec:blastRadius` integer remains readable with its original context unspecified. Missing unresolved counts are unknown. Populate `oci:LayerDescriptor` from the manifest's ordered descriptor array. Historical blob-level indices, layer membership and installed-package assertions alone leave final-file coverage unknown.
 
 ## [0.15.0] - 2026-09-24
 
