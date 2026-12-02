@@ -4,7 +4,8 @@
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
 oci:ImageIndexShape a sh:NodeShape ;
-    sh:property [ sh:class oci:ImageManifest ; sh:message "hasManifest must be an ImageManifest."@en ; sh:path oci:hasManifest ] ;
+    sh:property [ sh:class oci:ImageManifest ; sh:message "hasManifest must be an ImageManifest."@en ; sh:path oci:hasManifest ],
+        [ sh:path oci:indexDigest ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
     sh:targetClass oci:ImageIndex .
 
 oci:ImageManifestShape a sh:NodeShape ;
@@ -84,6 +85,7 @@ oci:InventoryManifestShape a sh:NodeShape ;
     sh:property [
         sh:path oci:imageDigest ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ;
         sh:pattern "^[a-z0-9]+([+._-][a-z0-9]+)*:[a-zA-Z0-9=_-]+$" ;
+        sh:not [ sh:pattern "\\s" ] ;
         sh:or (
             [ sh:pattern "^sha256:[a-f0-9]{64}$" ]
             [ sh:pattern "^sha512:[a-f0-9]{128}$" ]

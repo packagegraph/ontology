@@ -4,13 +4,14 @@ import unittest
 from pathlib import Path
 
 from pyshacl import validate
-from rdflib import OWL, RDF, SH, XSD, Graph, Literal, Namespace
+from rdflib import OWL, RDF, SH, XSD, BNode, Graph, Literal, Namespace
 
 ROOT = Path(__file__).resolve().parents[1]
 EX = Namespace("https://example.org/security/")
 SEC = Namespace("https://purl.org/packagegraph/ontology/security#")
 PKG = Namespace("https://purl.org/packagegraph/ontology/core#")
 MVN = Namespace("https://purl.org/packagegraph/ontology/maven#")
+OCI = Namespace("https://purl.org/packagegraph/ontology/oci#")
 PROV = Namespace("http://www.w3.org/ns/prov#")
 PREFIXES = """
 @prefix ex: <https://example.org/security/> .
@@ -610,14 +611,146 @@ class SecurityImpactTests(unittest.TestCase):
         graph.set((EX.a, SEC.assessmentSubject, EX.application))
         self.check(graph)
 
+    def test_qualified_oci_verdict_requires_the_digest_of_its_own_artifact(self):
+        digest = Literal("sha256:" + "a" * 64)
+        for kind, digest_property, other_property, other_value in (
+            (OCI.ImageManifest, OCI.imageDigest, OCI.imageTag, Literal("latest")),
+            (OCI.ImageIndex, OCI.indexDigest, OCI.hasManifest, EX.platform),
+            (OCI.ImageLayer, OCI.compressedDigest, OCI.diffId, digest),
+        ):
+            with self.subTest(kind=kind):
+                graph = data(ASSESSMENT)
+                subject = BNode()
+                graph.set((EX.a, SEC.assessmentSubject, subject))
+                graph.remove((EX.a, SEC.assessmentOccurrence, None))
+                graph.add((subject, RDF.type, kind))
+                graph.add((subject, other_property, other_value))
+                graph.add((EX.platform, RDF.type, OCI.ImageManifest))
+                graph.add((EX.platform, OCI.imageDigest, digest))
+                self.assertIn(SEC.assessmentSubject, self.check(graph, expected=False))
+                graph.add((subject, digest_property, digest))
+                self.check(graph)
+                graph.add((subject, digest_property, Literal("sha256:" + "b" * 64)))
+                self.check(graph, expected=False)
+                graph.set((subject, digest_property, Literal("sha256:abcd")))
+                self.check(graph, expected=False)
+                graph.set((subject, digest_property, Literal(str(digest) + "\n")))
+                self.check(graph, expected=False)
+                graph.set((subject, digest_property, Literal("sha512:" + "b" * 128)))
+                self.check(graph)
+
+    def test_package_metadata_cannot_substitute_for_an_oci_digest(self):
+        graph = data(ASSESSMENT)
+        graph.remove((EX.a, SEC.assessmentOccurrence, None))
+        graph.add((EX.application, RDF.type, OCI.ImageManifest))
+        graph.add((EX.application, OCI.imageTag, Literal("latest")))
+        self.check(graph, expected=False)
+        graph.add((EX.application, OCI.imageDigest, Literal("sha256:" + "a" * 64)))
+        self.check(graph)
+        graph.add((EX.application, RDF.type, OCI.ImageIndex))
+        self.check(graph, expected=False)
+
+    def test_basic_assessment_can_preserve_a_historical_tag_reference(self):
+        graph = data(ASSESSMENT)
+        graph.set((EX.a, RDF.type, SEC.VulnerabilityAssessment))
+        graph.remove((EX.a, SEC.assessmentOccurrence, None))
+        subject = BNode()
+        graph.set((EX.a, SEC.assessmentSubject, subject))
+        graph.add((subject, RDF.type, OCI.ImageManifest))
+        graph.add((subject, OCI.imageTag, Literal("latest")))
+        self.check(graph)
+        graph.remove((subject, RDF.type, OCI.ImageManifest))
+        schema = self.ontology + Graph().parse(ROOT / "ecosystems/oci/oci.ttl")
+        conforms, _, details = validate(
+            graph, shacl_graph=self.shapes, ont_graph=schema, inference="rdfs"
+        )
+        self.assertTrue(conforms, details)
+
+    def test_oci_purls_on_a_package_or_its_identity_require_an_oci_subject_digest(self):
+        digest = "sha256:" + "a" * 64
+        for owner, predicate in (
+            (EX.application, PKG.purl),
+            (EX.id, PKG.purl),
+            (EX.application, OCI.ociPurl),
+        ):
+            with self.subTest(owner=owner, predicate=predicate):
+                graph = data(ASSESSMENT)
+                graph.remove((EX.a, SEC.assessmentOccurrence, None))
+                graph.set(
+                    (
+                        graph.value(EX.application, PKG.hasVersion),
+                        PKG.versionString,
+                        Literal("latest"),
+                    )
+                )
+                graph.add((EX.application, PKG.isVersionOf, EX.id))
+                graph.add((EX.id, RDF.type, PKG.PackageIdentity))
+                graph.add(
+                    (
+                        owner,
+                        predicate,
+                        Literal("pkg:oci/alpine?tag=latest", datatype=XSD.anyURI),
+                    )
+                )
+                self.assertIn(SEC.assessmentSubject, self.check(graph, expected=False))
+                graph.set((EX.a, RDF.type, SEC.VulnerabilityAssessment))
+                self.check(graph)
+                graph.set((EX.a, RDF.type, SEC.AttributedAssessment))
+                if owner == EX.application:
+                    graph.set(
+                        (
+                            owner,
+                            predicate,
+                            Literal("pkg:oci/alpine@" + digest, datatype=XSD.anyURI),
+                        )
+                    )
+                    self.check(graph, expected=False)
+                graph.add((EX.application, RDF.type, OCI.ImageManifest))
+                graph.add((EX.application, OCI.imageDigest, Literal(digest)))
+                self.check(graph)
+
+    def test_concrete_oci_purl_digest_agrees_with_the_assessed_bytes(self):
+        digest = "sha256:" + "a" * 64
+        for kind, digest_property, purl_property in (
+            (OCI.ImageManifest, OCI.imageDigest, PKG.purl),
+            (OCI.ImageManifest, OCI.imageDigest, OCI.ociPurl),
+            (OCI.ImageIndex, OCI.indexDigest, PKG.purl),
+            (OCI.ImageLayer, OCI.compressedDigest, PKG.purl),
+        ):
+            with self.subTest(kind=kind, purl_property=purl_property):
+                graph = data(ASSESSMENT)
+                graph.remove((EX.a, SEC.assessmentOccurrence, None))
+                graph.add((EX.application, RDF.type, kind))
+                graph.add((EX.application, digest_property, Literal(digest)))
+                correct = "pkg:oci/alpine@sha256%3A" + "a" * 64 + "?tag=latest"
+                graph.set(
+                    (
+                        EX.application,
+                        purl_property,
+                        Literal(correct, datatype=XSD.anyURI),
+                    )
+                )
+                self.check(graph)
+                for wrong_version in ("latest", "sha256:" + "b" * 64):
+                    graph.set(
+                        (
+                            EX.application,
+                            purl_property,
+                            Literal(
+                                "pkg:oci/alpine@" + wrong_version, datatype=XSD.anyURI
+                            ),
+                        )
+                    )
+                    self.check(graph, expected=False)
+
     def test_file_in_another_manifest_snapshot_or_old_layer_cannot_witness_an_image_verdict(
         self,
     ):
-        oci = Namespace("https://purl.org/packagegraph/ontology/oci#")
         graph = data(
             ASSESSMENT,
             """
-            ex:image a oci:ImageManifest ; oci:hasLayer ex:layer .
+            ex:image a oci:ImageManifest ; oci:hasLayer ex:layer ;
+                oci:imageDigest "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" .
             ex:otherImage a oci:ImageManifest .
             ex:layer a oci:ImageLayer ; oci:containsFile ex:copy1 .
             ex:inv a oci:InventoryObservation ; oci:inventoryManifest ex:otherImage ;
@@ -626,26 +759,34 @@ class SecurityImpactTests(unittest.TestCase):
         )
         graph.set((EX.a, SEC.assessmentSubject, EX.image))
         self.check(graph, expected=False)
-        graph.set((EX.inv, oci.inventoryManifest, EX.image))
-        graph.set((EX.inv, oci.inventorySnapshot, EX.otherSnapshot))
+        graph.set((EX.inv, OCI.inventoryManifest, EX.image))
+        graph.set((EX.inv, OCI.inventorySnapshot, EX.otherSnapshot))
         self.check(graph, expected=False)
-        graph.set((EX.inv, oci.inventorySnapshot, EX.snapshot))
+        graph.set((EX.inv, OCI.inventorySnapshot, EX.snapshot))
         self.check(graph)
-        graph.add((EX["index"], RDF.type, oci.ImageIndex))
-        graph.add((EX["index"], oci.hasManifest, EX.image))
+        image_digest = graph.value(EX.image, OCI.imageDigest)
+        graph.remove((EX.image, OCI.imageDigest, None))
+        self.check(graph, expected=False)
+        graph.add((EX.image, OCI.imageDigest, image_digest))
+        graph.add((EX["index"], RDF.type, OCI.ImageIndex))
+        graph.add((EX["index"], OCI.indexDigest, Literal("sha256:" + "b" * 64)))
+        graph.add((EX["index"], OCI.hasManifest, EX.image))
         graph.set((EX.a, SEC.assessmentSubject, EX["index"]))
         self.check(graph, expected=False)
         graph.remove((EX.a, SEC.assessmentOccurrence, None))
         self.check(graph)
 
     def test_historical_install_can_be_assessed_on_its_layer(self):
-        oci = Namespace("https://purl.org/packagegraph/ontology/oci#")
         graph = data(
             ASSESSMENT,
             """
-            ex:image a oci:ImageManifest ; oci:hasLayerDescriptor ex:d .
-            ex:layer a oci:ImageLayer . ex:otherLayer a oci:ImageLayer .
-            ex:d a oci:LayerDescriptor ; oci:descriptorLayer ex:layer .
+            ex:image a oci:ImageManifest ; oci:hasLayerDescriptor ex:d ;
+                oci:imageDigest "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" .
+            ex:layer a oci:ImageLayer ;
+                oci:compressedDigest "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" .
+            ex:otherLayer a oci:ImageLayer ;
+                oci:compressedDigest "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd" .
+            ex:d a oci:LayerDescriptor ; oci:descriptorLayer ex:layer ; oci:descriptorIndex 2 .
             ex:install a oci:LayerPackageInstall ; oci:layerInstallImage ex:image ;
                        oci:layerInstallDescriptor ex:d ; oci:layerInstallPackage ex:application .
         """,
@@ -655,14 +796,62 @@ class SecurityImpactTests(unittest.TestCase):
         self.check(graph, expected=False)
         graph.set((EX.a, SEC.assessmentSubject, EX.layer))
         self.check(graph)
-        graph.set((EX.install, oci.layerInstallImage, EX.otherImage))
+        for owner, predicate in (
+            (EX.image, OCI.imageDigest),
+            (EX.d, OCI.descriptorIndex),
+            (EX.layer, OCI.compressedDigest),
+        ):
+            with self.subTest(owner=owner, predicate=predicate):
+                original = graph.value(owner, predicate)
+                graph.remove((owner, predicate, None))
+                self.check(graph, expected=False)
+                graph.add((owner, predicate, original))
+        graph.add((EX.image, OCI.hasLayerDescriptor, EX.repeated))
+        graph.add((EX.repeated, RDF.type, OCI.LayerDescriptor))
+        graph.add((EX.repeated, OCI.descriptorLayer, EX.layer))
+        graph.add((EX.repeated, OCI.descriptorIndex, Literal(3)))
+        self.check(graph)
+        graph.add((EX.install, OCI.layerInstallDescriptor, EX.repeated))
         self.check(graph, expected=False)
-        graph.set((EX.install, oci.layerInstallImage, EX.image))
-        graph.set((EX.install, oci.layerInstallLayer, EX.otherLayer))
+        graph.remove((EX.install, OCI.layerInstallDescriptor, EX.repeated))
+        graph.set((EX.repeated, OCI.descriptorIndex, Literal(2)))
         self.check(graph, expected=False)
-        graph.remove((EX.install, oci.layerInstallLayer, None))
+        graph.set((EX.repeated, OCI.descriptorIndex, Literal(3)))
+        graph.set((EX.install, OCI.layerInstallImage, EX.otherImage))
+        self.check(graph, expected=False)
+        graph.set((EX.install, OCI.layerInstallImage, EX.image))
+        graph.set((EX.install, OCI.layerInstallLayer, EX.otherLayer))
+        self.check(graph, expected=False)
+        graph.remove((EX.install, OCI.layerInstallLayer, None))
         graph.set((EX.a, SEC.assessmentSubject, EX.image))
         self.check(graph, expected=False)
+
+    def test_manifest_file_assessment_identifies_one_final_path_at_one_snapshot(self):
+        graph = data(
+            ASSESSMENT,
+            """
+            ex:image a oci:ImageManifest ; oci:imageDigest "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" .
+            ex:inventory a oci:InventoryObservation ; oci:inventoryManifest ex:image ; oci:inventorySnapshot ex:snapshot ;
+                oci:inventoryScope oci:scope-merged-files ; oci:observedFile ex:copy1 .
+            """,
+        )
+        graph.set((EX.a, SEC.assessmentSubject, EX.image))
+        self.check(graph)
+        for subject, predicate, extra in (
+            (EX.inventory, OCI.inventoryManifest, EX.anotherImage),
+            (EX.inventory, OCI.inventorySnapshot, EX.anotherSnapshot),
+            (EX.inventory, OCI.inventoryScope, OCI["scope-nested-archives"]),
+            (EX.copy1, PKG.installedFilePath, Literal("/second.jar")),
+            (EX.copy1, PKG.fileSubpath, Literal("lib/nested.jar")),
+        ):
+            with self.subTest(predicate=predicate):
+                graph.add((subject, predicate, extra))
+                self.check(graph, expected=False)
+                graph.remove((subject, predicate, extra))
+        graph.set((EX.inventory, OCI.inventoryScope, OCI["scope-nested-archives"]))
+        self.check(graph, expected=False)
+        graph.add((EX.copy1, PKG.fileSubpath, Literal("lib/nested.jar")))
+        self.check(graph)
 
     def test_range_match_cannot_double_as_a_product_verdict(self):
         graph = data(

@@ -31,6 +31,35 @@ def violations(data):
 
 
 class OCIContractTests(unittest.TestCase):
+    def test_index_digest_is_optional_and_single_valued_on_historical_metadata(self):
+        data = Graph()
+        data.add((EX.multiarch, RDF.type, OCI.ImageIndex))
+        assert not violations(data)
+        data.add((EX.multiarch, OCI.indexDigest, Literal("sha256:" + "a" * 64)))
+        assert not violations(data)
+        data.add((EX.multiarch, OCI.indexDigest, Literal("sha256:" + "b" * 64)))
+        assert EX.multiarch in violations(data)
+
+    def test_digests_infer_their_distinct_oci_artifact_types(self):
+        data = Graph()
+        kinds = {OCI.ImageManifest, OCI.ImageIndex, OCI.ImageLayer}
+        for subject, predicate, digest in (
+            (EX.platform, OCI.imageDigest, "a"),
+            (EX.multiarch, OCI.indexDigest, "b"),
+            (EX.blob, OCI.compressedDigest, "c"),
+        ):
+            data.add((subject, predicate, Literal("sha256:" + digest * 64)))
+        data.add((EX.multiarch, OCI.imageTag, Literal("latest")))
+        data += SCHEMA
+        DeductiveClosure(OWLRL_Semantics).expand(data)
+        for subject, kind in (
+            (EX.platform, OCI.ImageManifest),
+            (EX.multiarch, OCI.ImageIndex),
+            (EX.blob, OCI.ImageLayer),
+        ):
+            with self.subTest(subject=subject):
+                assert set(data.objects(subject, RDF.type)) & kinds == {kind}
+
     def test_descriptor_order_and_legacy_membership(self):
         data = fixture()
         assert not violations(data)
@@ -156,6 +185,8 @@ class OCIContractTests(unittest.TestCase):
     def test_manifest_digest_rejects_truncated_sha256_and_accepts_sha512(self):
         data = fixture()
         data.set((EX.complete, OCI.imageDigest, Literal("sha256:aaaa")))
+        assert EX.db in violations(data)
+        data.set((EX.complete, OCI.imageDigest, Literal("sha256:" + "a" * 64 + "\n")))
         assert EX.db in violations(data)
         data.set((EX.complete, OCI.imageDigest, Literal("sha512:" + "1" * 128)))
         assert not violations(data)

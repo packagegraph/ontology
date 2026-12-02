@@ -726,6 +726,7 @@ sec:impactStatement a owl:DatatypeProperty ;
 sec:AttributedAssessment a owl:Class ;
     rdfs:label "attributed vulnerability assessment"@en ;
     IAO:0000115 "A vulnerability assessment whose issuer is identified with prov:wasAttributedTo and whose supporting records are linked individually with prov:wasDerivedFrom. Sources can include a vendor advisory, range match, build attestation, inventory or deployment record. A separate assessment preserves each source's conclusion about a concrete subject or a particular occurrence within it."@en ;
+    rdfs:comment "For OCI subjects, pin the assessed bytes with imageDigest on a platform manifest, indexDigest on an image index, or compressedDigest on a stored layer blob. A historical package installation also identifies its descriptor position in a digest-addressed manifest."@en ;
     rdfs:isDefinedBy sec: ;
     rdfs:subClassOf sec:VulnerabilityAssessment, prov:Entity .
 

@@ -207,7 +207,10 @@ sec:EPSSAssessmentShape a sh:NodeShape ;
     sh:targetClass sec:EPSSAssessment .
 
 sec:VulnerabilityAssessmentShape a sh:NodeShape ;
-    sh:property [ sh:path sec:assessmentSubject ; sh:minCount 1 ; sh:maxCount 1 ; sh:or ( [ sh:class pkg:Package ] [ sh:class <https://purl.org/packagegraph/ontology/oci#ImageManifest> ] [ sh:class <https://purl.org/packagegraph/ontology/oci#ImageIndex> ] [ sh:class <https://purl.org/packagegraph/ontology/oci#ImageLayer> ] ) ; sh:message "An assessment must have exactly one subject (Package or OCI image/layer)."@en ],
+    sh:property [ sh:path sec:assessmentSubject ; sh:minCount 1 ; sh:maxCount 1 ;
+          sh:or ( [ sh:class pkg:Package ] [ sh:class oci:ImageManifest ] [ sh:class oci:ImageIndex ] [ sh:class oci:ImageLayer ]
+                  [ sh:property [ sh:path oci:imageTag ; sh:minCount 1 ; sh:datatype xsd:string ] ] ) ;
+          sh:message "An assessment must have one package or OCI subject. A basic assessment may retain its historical tag reference."@en ],
         [ sh:path sec:assessesVulnerability ; sh:minCount 1 ; sh:maxCount 1 ; sh:class sec:Vulnerability ; sh:message "An assessment must assess exactly one vulnerability."@en ],
         [ sh:path sec:assessmentStatus ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( sec:status-affected sec:status-not-affected sec:status-fixed sec:status-under-investigation sec:status-unknown ) ; sh:message "Status must be one of affected/not_affected/fixed/under_investigation/unknown."@en ],
         [ sh:path sec:assessedAt ; sh:datatype xsd:dateTime ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "An assessment must have exactly one assessedAt."@en ],
@@ -269,13 +272,69 @@ sec:ClaimPackageVersionShape a sh:NodeShape ;
                   sh:node [ sh:property [ sh:path pkg:versionString ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ] ;
                   sh:message "A qualified package claim must identify one version resource with one comparable native version string."@en ] .
 
+# The security profile also validates claims when loaded on its own.
+# Match the descriptor grammar used for final inventories in oci.shacl.ttl.
+sec:OCIDigestShape a sh:NodeShape ;
+    sh:datatype xsd:string ;
+    sh:pattern "^[a-z0-9]+([+._-][a-z0-9]+)*:[a-zA-Z0-9=_-]+$" ;
+    sh:not [ sh:pattern "\\s" ] ;
+    sh:or (
+        [ sh:pattern "^sha256:[a-f0-9]{64}$" ]
+        [ sh:pattern "^sha512:[a-f0-9]{128}$" ]
+        [ sh:not [ sh:pattern "^sha(256|512):" ] ]
+    ) .
+
+sec:AssessedManifestShape a sh:NodeShape ;
+    sh:class oci:ImageManifest ;
+    sh:not [ sh:or ( [ sh:class oci:ImageIndex ] [ sh:class oci:ImageLayer ] [ sh:class oci:LayerDescriptor ] ) ] ;
+    sh:property [ sh:path oci:imageDigest ; sh:minCount 1 ; sh:maxCount 1 ; sh:node sec:OCIDigestShape ] .
+
 sec:AttributedAssessmentSubjectShape a sh:NodeShape ;
     sh:targetClass sec:AttributedAssessment ;
     sh:property [ sh:path sec:assessmentSubject ; sh:or (
-        [ sh:node sec:ClaimPackageVersionShape ]
-        [ sh:class oci:ImageManifest ] [ sh:class oci:ImageLayer ] [ sh:class oci:ImageIndex ]
-    ) ] ;
+        [ sh:node sec:ClaimPackageVersionShape ;
+          sh:property [ sh:path [ sh:alternativePath ( oci:imageTag oci:ociPurl oci:imageDigest oci:indexDigest oci:compressedDigest oci:diffId oci:configDigest ) ] ; sh:maxCount 0 ],
+                      [ sh:path [ sh:alternativePath ( pkg:purl ( pkg:isVersionOf pkg:purl ) ) ] ; sh:not [ sh:pattern "^pkg:oci/" ; sh:flags "i" ] ] ;
+          sh:not [ sh:or ( [ sh:class oci:ImageManifest ] [ sh:class oci:ImageIndex ] [ sh:class oci:ImageLayer ] ) ] ]
+        [ sh:xone ( [ sh:class oci:ImageManifest ] [ sh:class oci:ImageIndex ] [ sh:class oci:ImageLayer ] ) ;
+          sh:or (
+              sec:AssessedManifestShape
+              [ sh:class oci:ImageIndex ; sh:property [ sh:path oci:indexDigest ; sh:minCount 1 ; sh:maxCount 1 ; sh:node sec:OCIDigestShape ] ]
+              [ sh:class oci:ImageLayer ; sh:property [ sh:path oci:compressedDigest ; sh:minCount 1 ; sh:maxCount 1 ; sh:node sec:OCIDigestShape ] ]
+          ) ]
+    ) ; sh:message "Identify one versioned package, or the content digest of the evaluated manifest, index or stored layer blob."@en ],
+    [ sh:path sec:assessmentOccurrence ; sh:or (
+        [ sh:not [ sh:class pkg:InstalledFile ] ]
+        [ sh:property [ sh:path pkg:installedFilePath ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ],
+                      [ sh:path pkg:fileSubpath ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:maxCount 1 ] ]
+    ) ; sh:message "Identify the assessed file by its installed path and, for an archive member, its subpath."@en ],
+    [ sh:path sec:assessmentOccurrence ; sh:or (
+        [ sh:not [ sh:class oci:LayerPackageInstall ] ]
+        [ sh:property [ sh:path oci:layerInstallDescriptor ; sh:class oci:LayerDescriptor ; sh:minCount 1 ; sh:maxCount 1 ;
+            sh:node [ sh:property
+                [ sh:path [ sh:inversePath oci:hasLayerDescriptor ] ; sh:node sec:AssessedManifestShape ; sh:minCount 1 ; sh:maxCount 1 ],
+                [ sh:path oci:descriptorIndex ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:minCount 1 ; sh:maxCount 1 ],
+                [ sh:path oci:descriptorLayer ; sh:class oci:ImageLayer ; sh:minCount 1 ; sh:maxCount 1 ] ] ],
+            [ sh:path oci:layerInstallPackage ; sh:node sec:ClaimPackageVersionShape ; sh:minCount 1 ; sh:maxCount 1 ] ]
+    ) ; sh:message "A historical install must identify the package build and one descriptor position in a digest-addressed manifest."@en ] ;
     sh:sparql [
+        sh:message "A digest in an OCI PURL must identify the assessed artifact's bytes."@en ;
+        sh:select """
+            PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
+            PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+            PREFIX oci: <https://purl.org/packagegraph/ontology/oci#>
+            SELECT DISTINCT $this WHERE {
+                $this sec:assessmentSubject ?subject .
+                ?subject (pkg:purl|pkg:isVersionOf/pkg:purl|oci:ociPurl) ?purl ;
+                         (oci:imageDigest|oci:indexDigest|oci:compressedDigest) ?digest .
+                FILTER(STRSTARTS(LCASE(STR(?purl)), "pkg:oci/"))
+                BIND(REPLACE(STR(?purl), "[?#].*$", "") AS ?coordinates)
+                FILTER(CONTAINS(?coordinates, "@"))
+                BIND(REPLACE(STRAFTER(?coordinates, "@"), "%3[aA]", ":") AS ?purlDigest)
+                FILTER(?purlDigest != STR(?digest))
+            }
+        """
+    ], [
         sh:message "An occurrence-specific assessment requires an ownership witness for its subject. A final image file must be observed for that manifest and snapshot. A layer install identifies a historical layer."@en ;
         sh:select """
             PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
@@ -294,14 +353,21 @@ sec:AttributedAssessmentSubjectShape a sh:NodeShape ;
                     ?subject a oci:ImageManifest . ?occ a pkg:InstalledFile .
                     ?inventory a oci:InventoryObservation ; oci:inventoryManifest ?subject ; oci:inventorySnapshot ?snapshot ;
                                oci:inventoryScope ?scope ; oci:observedFile ?occ .
-                    FILTER(?scope IN (oci:scope-merged-files, oci:scope-nested-archives))
+                    FILTER NOT EXISTS { ?inventory oci:inventoryManifest ?otherManifest . FILTER(?otherManifest != ?subject) }
+                    FILTER NOT EXISTS { ?inventory oci:inventorySnapshot ?otherSnapshot . FILTER(?otherSnapshot != ?snapshot) }
+                    FILTER NOT EXISTS { ?inventory oci:inventoryScope ?otherScope . FILTER(?otherScope != ?scope) }
+                    FILTER((?scope = oci:scope-merged-files && NOT EXISTS { ?occ pkg:fileSubpath ?member }) ||
+                           (?scope = oci:scope-nested-archives && EXISTS { ?occ pkg:fileSubpath ?member }))
                 }
                 FILTER NOT EXISTS {
                     ?subject a oci:ImageLayer ; oci:containsFile ?occ . ?occ a pkg:InstalledFile .
                 }
                 FILTER NOT EXISTS {
                     ?subject a oci:ImageLayer . ?occ a oci:LayerPackageInstall ; oci:layerInstallDescriptor ?descriptor .
-                    ?manifest a oci:ImageManifest ; oci:hasLayerDescriptor ?descriptor . ?descriptor oci:descriptorLayer ?subject .
+                    ?manifest a oci:ImageManifest ; oci:hasLayerDescriptor ?descriptor .
+                    ?descriptor oci:descriptorLayer ?subject ; oci:descriptorIndex ?position .
+                    FILTER NOT EXISTS { ?manifest oci:hasLayerDescriptor ?other . ?other oci:descriptorIndex ?otherPosition .
+                                        FILTER(!sameTerm(?other, ?descriptor) && ?position = ?otherPosition) }
                     FILTER NOT EXISTS { ?occ oci:layerInstallImage ?otherImage . FILTER(?otherImage != ?manifest) }
                     FILTER NOT EXISTS { ?occ oci:layerInstallLayer ?otherLayer . FILTER(?otherLayer != ?subject) }
                 }

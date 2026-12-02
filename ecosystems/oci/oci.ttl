@@ -31,9 +31,18 @@ oci:ImageLayer a owl:Class ;
 
 oci:imageDigest a owl:DatatypeProperty ;
     rdfs:label "image digest"@en ;
-    IAO:0000115 "Content digest of the image manifest (sha256:...)."@en ;
-    rdfs:comment "SHA256 digest of the image manifest"@en ;
+    IAO:0000115 "The content digest over the serialized bytes of the platform image manifest."@en ;
+    rdfs:comment "The manifest's referenced configuration blob has its own configDigest."@en ;
     rdfs:domain oci:ImageManifest ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:string .
+
+oci:indexDigest a owl:DatatypeProperty ;
+    rdfs:label "index digest"@en ;
+    IAO:0000115 "The content digest over the serialized bytes of the image index itself."@en ;
+    rdfs:comment "Each referenced platform manifest has its own imageDigest."@en ;
+    rdfs:seeAlso <https://specs.opencontainers.org/image-spec/descriptor/> ;
+    rdfs:domain oci:ImageIndex ;
     rdfs:isDefinedBy oci: ;
     rdfs:range xsd:string .
 
@@ -242,9 +251,8 @@ oci:platformVariant a owl:DatatypeProperty ;
 
 oci:imageTag a owl:DatatypeProperty ;
     rdfs:label "image tag"@en ;
-    IAO:0000115 "OCI image tag (mutable reference, e.g. latest, 1.2.3)."@en ;
-    rdfs:comment "Image tag"@en ;
-    rdfs:domain oci:ImageManifest ;
+    IAO:0000115 "A mutable registry reference to an image manifest or an image index, such as latest or 1.2.3."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( oci:ImageManifest oci:ImageIndex ) ] ;
     rdfs:isDefinedBy oci: ;
     rdfs:range xsd:string .
 
