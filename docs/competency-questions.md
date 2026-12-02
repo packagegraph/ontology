@@ -786,11 +786,11 @@ PREFIX prov: <http://www.w3.org/ns/prov#>
 
 SELECT ?measurement ?population ?unit ?scope ?method ?snapshot ?at ?count ?unresolved
 WHERE {
-  ?vuln (sec:cveId|sec:cveEntity/sec:cveId|sec:osvId|sec:aliasId) "CVE-2022-42003" .
   ?measurement a sec:BlastRadiusMeasurement ; sec:measuredVulnerability ?vuln ;
                sec:measurementPopulation ?population ; sec:countingUnit ?unit ;
                sec:dependencyScope ?scope ; sec:measurementMethod ?method ;
                sec:measurementSnapshot ?snapshot ; prov:generatedAtTime ?at ; sec:impactCount ?count .
+  FILTER EXISTS { ?vuln (sec:cveId|sec:cveEntity/sec:cveId|sec:osvId|sec:aliasId) "CVE-2022-42003" }
   OPTIONAL { ?measurement sec:unresolvedCount ?unresolved }
 }
 ```

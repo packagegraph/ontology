@@ -424,6 +424,15 @@ class ImpactQuestions(unittest.TestCase):
             },
         )
 
+    def test_each_measurement_has_one_row_across_identifier_paths(self):
+        identifier = Literal("CVE-2022-42003")
+        self.graph.add((EX.cve, SEC.cveId, identifier))
+        self.graph.add((EX.cve, SEC.osvId, identifier))
+        rows = self.graph.query(documented_query("CQ-SEC-10"))
+        self.assertCountEqual(
+            [row.measurement for row in rows], [EX.unionCount, EX.runtimeCount]
+        )
+
     def test_only_a_surviving_file_supplies_the_image_witness(self):
         self.assertEqual(
             answers(self.graph, "CQ-SEC-11", "manifest", "file", "match"),
