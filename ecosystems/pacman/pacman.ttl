@@ -211,7 +211,7 @@ pacman:makedepends a owl:ObjectProperty ;
     rdfs:comment "Build-time dependency"@en ;
     rdfs:domain pacman:PKGBUILD ;
     rdfs:isDefinedBy pacman: ;
-    rdfs:range pacman:PacmanPackage ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:buildDependsOn .
 
 pacman:md5sums a owl:DatatypeProperty ;

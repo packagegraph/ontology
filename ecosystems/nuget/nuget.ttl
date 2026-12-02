@@ -11,7 +11,7 @@ nuget:frameworkDependency a owl:ObjectProperty ;
     IAO:0000115 "A framework-specific dependency (applies to specific target frameworks)."@en ;
     rdfs:domain nuget:NuGetPackage ;
     rdfs:isDefinedBy nuget: ;
-    rdfs:range nuget:NuGetPackage ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:dependsOn .
 
 nuget:iconUrl a owl:DatatypeProperty ;

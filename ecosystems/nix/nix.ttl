@@ -85,7 +85,7 @@ nix:buildInputs a owl:ObjectProperty ;
     rdfs:comment "Runtime dependencies available to the package. In Nix, these are dependencies for the target platform."@en ;
     rdfs:domain nix:StdenvMkDerivation ;
     rdfs:isDefinedBy nix: ;
-    rdfs:range nix:Derivation ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:dependsOn .
 
 nix:buildPhase a owl:DatatypeProperty ;
@@ -286,7 +286,7 @@ nix:nativeBuildInputs a owl:ObjectProperty ;
     rdfs:comment "Build-time dependencies for the build platform. In Nix, these are dependencies that run on the build host."@en ;
     rdfs:domain nix:StdenvMkDerivation ;
     rdfs:isDefinedBy nix: ;
-    rdfs:range nix:Derivation ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:buildDependsOn .
 
 nix:nixos-23-11 a nix:Channel ;

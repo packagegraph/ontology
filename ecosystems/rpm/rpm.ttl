@@ -273,7 +273,7 @@ rpm:onPackage a owl:ObjectProperty ;
     rdfs:comment "Links a dependency relationship to the target package"@en ;
     rdfs:domain rpm:Dependency ;
     rdfs:isDefinedBy rpm: ;
-    rdfs:range rpm:RPMPackage .
+    rdfs:range pkg:PackageEntity .
 
 rpm:optFlags a owl:DatatypeProperty ;
     rdfs:label "optimization flags"@en ;

@@ -34,7 +34,7 @@ cran:enhances a owl:ObjectProperty ;
     IAO:0000115 "An Enhances relationship — this package enhances another package."@en ;
     rdfs:domain cran:CranPackage ;
     rdfs:isDefinedBy cran: ;
-    rdfs:range cran:CranPackage .
+    rdfs:range pkg:PackageEntity .
 
 cran:imports a owl:ObjectProperty ;
     rdfs:label "imports"@en ;

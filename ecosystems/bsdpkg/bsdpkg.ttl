@@ -55,7 +55,7 @@ bsdpkg:buildDepends a owl:ObjectProperty ;
     rdfs:comment "Build-time dependency"@en ;
     rdfs:domain bsdpkg:Port ;
     rdfs:isDefinedBy bsdpkg: ;
-    rdfs:range bsdpkg:Port ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:buildDependsOn .
 
 bsdpkg:checksumMd5 a owl:DatatypeProperty ;
@@ -361,7 +361,7 @@ bsdpkg:runDepends a owl:ObjectProperty ;
     rdfs:comment "Runtime dependency"@en ;
     rdfs:domain bsdpkg:Port ;
     rdfs:isDefinedBy bsdpkg: ;
-    rdfs:range bsdpkg:Port ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:dependsOn .
 
 bsdpkg:security a bsdpkg:Category ;
