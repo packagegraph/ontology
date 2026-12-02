@@ -17,5 +17,9 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pylint>=3.3.8",
+    "pytest",
     "ruff>=0.12.12",
 ]
+
+[tool.pytest.ini_options]
+markers = ["integration: checks the published PURL registry and requires network access"]

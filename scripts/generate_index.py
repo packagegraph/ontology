@@ -53,6 +53,7 @@ MODULES = {
     "Application Distribution": {
         "description": "Application packaging and distribution formats",
         "modules": [
+            ("oci", "Container manifests, indexes, layers, and observed image contents"),
             ("flatpak", "Linux desktop apps, runtimes, sandboxing"),
             ("snap", "Ubuntu Snap apps, confinement, interfaces"),
         ]
@@ -61,10 +62,12 @@ MODULES = {
         "description": "Cross-cutting concerns extending the core model",
         "modules": [
             ("security", "CVE vulnerabilities, OSV ranges, CVSS scores, security advisories, patch provenance"),
+            ("attestation", "Artifact signatures, signing identities, and transparency logs"),
             ("vcs", "Git repositories, commits, branches, tags, pull requests"),
             ("slsa", "Build provenance attestations, SLSA levels, builder identity"),
             ("metrics", "Code analysis: lines of code, cyclomatic complexity, language breakdowns"),
             ("dq", "Data quality issues and metadata validation"),
+            ("taxonomy", "Classification of software projects and package identities"),
         ]
     },
     "Vendor Extensions": {

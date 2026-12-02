@@ -13,7 +13,9 @@ This document is the authoritative registry of namespace identifiers for the Pac
 
 ## Current Namespaces
 
-Ontology modules with TTL files and registered PURLs.
+Ontology modules and their intended public redirect paths. The committed
+`purl-mappings.json` records the registry targets. A live redirect can be
+verified after the Turtle document has been published.
 
 | Namespace | File | PURL | Description |
 |-----------|------|------|-------------|
@@ -34,7 +36,6 @@ Ontology modules with TTL files and registered PURLs.
 | `redhat#` | `redhat.ttl` | `/packagegraph/ontology/redhat` | Red Hat vendor extension (AppCompat, RHEL sets) |
 | `dq#` | `dq.ttl` | `/packagegraph/ontology/dq` | Data quality issues (ETL validation) |
 | `tax#` | `taxonomy.ttl` | `/packagegraph/ontology/taxonomy` | OSS software taxonomy (SKOS, derived from ecosyste.ms) |
-| `shacl#` | `shacl.ttl` | `/packagegraph/ontology/shacl` | SHACL validation shapes |
 | `rubygems#` | `rubygems.ttl` | `/packagegraph/ontology/rubygems` | RubyGems (Ruby packages) |
 | `maven#` | `maven.ttl` | `/packagegraph/ontology/maven` | Maven Central (Java/JVM artifacts) |
 | `cpan#` | `cpan.ttl` | `/packagegraph/ontology/cpan` | CPAN (Perl distributions) |
@@ -55,6 +56,9 @@ Ontology modules with TTL files and registered PURLs.
 | `bitbake#` | `bitbake.ttl` | `/packagegraph/ontology/bitbake` | BitBake/OpenEmbedded (Yocto, other OE-based systems) |
 | `buildroot#` | `buildroot.ttl` | `/packagegraph/ontology/buildroot` | Buildroot (embedded Linux build system) |
 | `opkg#` | `opkg.ttl` | `/packagegraph/ontology/opkg` | opkg (OpenWRT, Entware, embedded Linux) |
+
+The former consolidated `shacl.ttl` was split into module-specific shape files,
+including `core/core.shacl.ttl` and `extensions/security/security.shacl.ttl`.
 
 ## Reserved Namespaces
 
@@ -204,6 +208,6 @@ Note: **Artifact Hub** (`artifacthub.io`) is a **registry** that hosts multiple 
 2. Choose the ecosystem's canonical self-identifier as the namespace name
 3. Create the TTL file with proper ontology metadata (dcterms:abstract, owl:versionInfo, etc.)
 4. Add to the "Current Namespaces" table above
-5. Register PURL redirect at `purl.org/admin/domain/packagegraph`
-6. Add to the PURL mapping generator (`scripts/generate-purl-mappings.sh`)
-7. Run `uv run pytest tests/test_purl_redirects.py` to verify
+5. Add the module to the download index in `scripts/generate_index.py`. Regenerate `purl-mappings.json` with `bash scripts/generate-purl-mappings.sh > purl-mappings.json`.
+6. Run `make validate-publication` and publish the ontology documentation.
+7. Register the redirect to the published Turtle document at `purl.org/admin/domain/packagegraph`. Run `bash scripts/generate-purl-mappings.sh --check` to verify the live destinations.
