@@ -995,6 +995,30 @@ dcterms:title a owl:AnnotationProperty ;
     rdfs:isDefinedBy : ;
     rdfs:range xsd:string .
 
+:constraintExpression a owl:DatatypeProperty ;
+    rdfs:label "constraint expression"@en ;
+    IAO:0000115 "Raw version constraint expression as written in the manifest/spec (e.g. Maven [2.14,2.15), RPM rich 'foo >= 1.0 with bar < 2.0', Debian a | b). Preserve verbatim; normalized comparison uses operator/value/combinator."@en ;
+    rdfs:comment "Raw constraint expression as published"@en ;
+    rdfs:domain :VersionConstraint ;
+    rdfs:isDefinedBy : ;
+    rdfs:range xsd:string .
+
+:constraintCombinator a owl:DatatypeProperty ;
+    rdfs:label "constraint combinator"@en ;
+    IAO:0000115 "How this constraint node combines with its additionalConstraint: 'and' (all must hold) or 'or' (any holds)."@en ;
+    rdfs:comment "Combinator for compound version constraints"@en ;
+    rdfs:domain :VersionConstraint ;
+    rdfs:isDefinedBy : ;
+    rdfs:range xsd:string .
+
+:additionalConstraint a owl:ObjectProperty ;
+    rdfs:label "additional constraint"@en ;
+    IAO:0000115 "Additional clause of a compound VersionConstraint — e.g. the upper bound of a Maven range interval or an alternative branch of a Debian OR dependency."@en ;
+    rdfs:comment "Links to an additional VersionConstraint clause"@en ;
+    rdfs:domain :VersionConstraint ;
+    rdfs:isDefinedBy : ;
+    rdfs:range :VersionConstraint .
+
 :wasBuiltBy a owl:ObjectProperty ;
     rdfs:label "was built by"@en ;
     IAO:0000115 "Associates a package with the specific build activity that compiled and created it from source materials."@en ;

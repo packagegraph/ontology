@@ -150,6 +150,7 @@ rpm:fileGroup a owl:DatatypeProperty ;
     rdfs:range xsd:string .
 
 rpm:fileMode a owl:DatatypeProperty ;
+    owl:deprecated true ;
     rdfs:label "file mode"@en ;
     IAO:0000115 "Specifies the Unix file permissions (mode bits) for a file contained in the RPM package."@en ;
     rdfs:comment "Unix file permissions mode"@en ;
@@ -176,6 +177,7 @@ rpm:fileOwner a owl:DatatypeProperty ;
     rdfs:range xsd:string .
 
 rpm:fileSize a owl:DatatypeProperty ;
+    owl:deprecated true ;
     rdfs:label "file size"@en ;
     IAO:0000115 "Specifies the size in bytes of a file contained in the RPM package."@en ;
     rdfs:comment "Size of a file in bytes"@en ;
