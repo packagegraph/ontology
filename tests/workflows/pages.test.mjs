@@ -35,6 +35,14 @@ test('PR build has no write token, OIDC token, or Pages configuration', () => {
   }
 });
 
+test('pull requests run the Jackson evidence replay before uploading the site', () => {
+  const replay = build.steps.findIndex(step => step.run?.includes('make test-jackson-impact'));
+  const upload = build.steps.findIndex(step => step.uses?.startsWith('actions/upload-pages-artifact@'));
+  assert.ok(replay >= 0 && replay < upload);
+  assert.equal(build.steps[replay].if, undefined);
+  assert.notEqual(build.steps[replay]['continue-on-error'], true);
+});
+
 test('deployment consumes a successful build without checking out repository code', () => {
   assert.ok([deploy.needs].flat().includes(buildId), 'deployment must depend on the artifact producer');
   assert.equal(deploy.permissions.pages, 'write');

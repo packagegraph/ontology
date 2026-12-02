@@ -96,11 +96,14 @@ reason:
 
 # ─── Competency Query Regressions ────────────────────────────────────────────
 
-.PHONY: test-cq
+.PHONY: test-cq test-jackson-impact
 test-cq:
 	@echo "Documented competency query regression tests..."
 	@$(PYTHON) scripts/test_competency_questions.py -v
 	@$(PYTHON) -m unittest discover -s tests -p 'test_impact_*.py' -v
+
+test-jackson-impact:
+	@$(PYTHON) docs/reports/2026-12-02-jackson-impact/replay.py --strict
 
 # ─── Version Consistency ─────────────────────────────────────────────────────
 
@@ -262,6 +265,7 @@ help:
 	@echo "  make validate-negative  Assert negative fixtures FAIL"
 	@echo "  make reason          OWL 2 RL reasoning tests"
 	@echo "  make test-cq         Run documented competency query regressions"
+	@echo "  make test-jackson-impact  Replay the Jackson evidence with the native Maven and RPM comparators"
 	@echo "                       (e.g., make validate-rpm)"
 	@echo "  make check-version   Verify owl:versionInfo/IRI consistency"
 	@echo "  make stats           Triple counts per module"
