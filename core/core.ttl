@@ -166,7 +166,7 @@ dcterms:title a owl:AnnotationProperty ;
     rdfs:domain :SourcePackage ;
     rdfs:isDefinedBy : ;
     rdfs:range :PackageEntity ;
-    rdfs:subPropertyOf :dependsOn .
+    rdfs:subPropertyOf :dependencyRelation .
 
 :builtFromSource a owl:AsymmetricProperty,
         owl:ObjectProperty ;
@@ -226,7 +226,7 @@ dcterms:title a owl:AnnotationProperty ;
     rdfs:domain :SourcePackage ;
     rdfs:isDefinedBy : ;
     rdfs:range :PackageEntity ;
-    rdfs:subPropertyOf :dependsOn .
+    rdfs:subPropertyOf :dependencyRelation .
 
 :checksumAlgorithm a owl:DatatypeProperty,
         owl:FunctionalProperty ;
@@ -346,14 +346,21 @@ dcterms:title a owl:AnnotationProperty ;
     rdfs:range :PackageEntity ;
     rdfs:subPropertyOf :conflicts .
 
+:dependencyRelation a owl:ObjectProperty ;
+    rdfs:label "dependency relation"@en ;
+    IAO:0000115 "A dependency relationship between a package and a package entity, independent of necessity, phase, optionality or selection by a resolver. It includes operational requirements and declarations about development, tests and optional features."@en ;
+    rdfs:domain :Package ;
+    rdfs:isDefinedBy : ;
+    rdfs:range :PackageEntity .
+
 :directlyDependsOn a owl:ObjectProperty ;
     rdfs:label "directly depends on"@en ;
-    IAO:0000115 "A direct dependency relationship between a package and a package entity, providing an efficient query path that bypasses the detailed dependency metadata structure. This property is a materialized convenience shortcut semantically grounded by the property chain axiom: if X hasDependency D and D dependencyTarget Y, then X directlyDependsOn Y. Because collectors may materialize this for every declared dependency, the shortcut conflates compile/test/provided/optional/conflicts scopes — for accurate blast-radius or transitive resolution, use the reified Dependency (scope via dependencyType/constraintCombinator, exclusions) or the resolved-graph model (pkg:DependencyResolution). The target may be a concrete Package or a version-independent PackageIdentity. For version constraint details, traverse the Dependency reification."@en ;
+    IAO:0000115 "The target of a dependency declaration on a package. The hasDependency/dependencyTarget property chain projects every declared type, including build, test and optional dependencies. For a resolved classpath use the selected edges of a DependencyResolution for its root."@en ;
     rdfs:comment "Materialized convenience shortcut of the hasDependency → dependencyTarget chain. For version constraint details, traverse the Dependency reification. NOTE: owl:propertyChainAxiom requires OWL 2 reasoning to materialize — Fuseki without OWL reasoning will not auto-derive this property from hasDependency chains."@en ;
     rdfs:domain :Package ;
     rdfs:isDefinedBy : ;
     rdfs:range :PackageEntity ;
-    rdfs:subPropertyOf :dependsOn ;
+    rdfs:subPropertyOf :dependencyRelation ;
     owl:inverseOf :isDirectDependencyOf ;
     owl:propertyChainAxiom ( :hasDependency :dependencyTarget ) .
 
@@ -412,7 +419,7 @@ dcterms:title a owl:AnnotationProperty ;
     rdfs:domain :Package ;
     rdfs:isDefinedBy : ;
     rdfs:range :PackageEntity ;
-    rdfs:subPropertyOf :dependsOn .
+    rdfs:subPropertyOf :dependencyRelation .
 
 :epoch a owl:DatatypeProperty ;
     rdfs:label "epoch"@en ;
@@ -779,7 +786,7 @@ dcterms:title a owl:AnnotationProperty ;
     rdfs:domain :Package ;
     rdfs:isDefinedBy : ;
     rdfs:range :PackageEntity ;
-    rdfs:subPropertyOf :dependsOn .
+    rdfs:subPropertyOf :dependencyRelation .
 
 :release a owl:DatatypeProperty ;
     rdfs:label "release"@en ;
@@ -892,7 +899,7 @@ dcterms:title a owl:AnnotationProperty ;
     rdfs:domain :Package ;
     rdfs:isDefinedBy : ;
     rdfs:range :PackageEntity ;
-    rdfs:subPropertyOf :dependsOn .
+    rdfs:subPropertyOf :dependencyRelation .
 
 :supplements a owl:ObjectProperty ;
     rdfs:label "supplements"@en ;
@@ -901,7 +908,7 @@ dcterms:title a owl:AnnotationProperty ;
     rdfs:domain :Package ;
     rdfs:isDefinedBy : ;
     rdfs:range :PackageEntity ;
-    rdfs:subPropertyOf :dependsOn .
+    rdfs:subPropertyOf :dependencyRelation .
 
 :supportedArchitecture a owl:ObjectProperty ;
     rdfs:label "supported architecture"@en ;
@@ -1102,7 +1109,7 @@ xsd:duration a rdfs:Datatype .
 
 :dependencyTarget a owl:ObjectProperty ;
     rdfs:label "dependency target"@en ;
-    IAO:0000115 "Identifies the package or package identity that satisfies a dependency, linking the reified Dependency to its target PackageEntity."@en ;
+    IAO:0000115 "Identifies the package or package identity named by a dependency declaration. Its constraints describe the requested versions."@en ;
     rdfs:comment "The package or package identity that a dependency relationship targets"@en ;
     rdfs:domain :Dependency ;
     rdfs:isDefinedBy : ;
@@ -1151,12 +1158,11 @@ xsd:duration a rdfs:Datatype .
 
 :isDirectDependencyOf a owl:ObjectProperty ;
     rdfs:label "is direct dependency of"@en ;
-    IAO:0000115 "The inverse relationship of directlyDependsOn, indicating that this package or package identity is a direct dependency of another package. Critical for blast radius analysis - enables efficient queries for 'what directly depends on this package'."@en ;
+    IAO:0000115 "The inverse of directlyDependsOn, identifying a package that declares a direct relationship to this package or package identity."@en ;
     rdfs:comment "Indicates that this package or package identity is a direct dependency of another package"@en ;
     rdfs:domain :PackageEntity ;
     rdfs:isDefinedBy : ;
-    rdfs:range :PackageEntity ;
-    rdfs:subPropertyOf :isDependencyOf .
+    rdfs:range :PackageEntity .
 
 :maintains a owl:ObjectProperty ;
     rdfs:label "maintains"@en ;
@@ -1422,8 +1428,8 @@ xsd:date a rdfs:Datatype .
 
 :Dependency a owl:Class ;
     rdfs:label "Dependency"@en ;
-    IAO:0000115 "A requirement relationship between software packages where one package needs another package to be present and functional in order to operate correctly."@en ;
-    rdfs:comment "A relationship indicating that one package requires another package to function properly"@en ;
+    IAO:0000115 "A reified package dependency declaration. Its predicate, constraints and ecosystem metadata describe the phase and conditions under which the declaring package uses the target."@en ;
+    rdfs:comment "A declaration linking a package to a dependency target and its conditions"@en ;
     rdfs:isDefinedBy : ;
     rdfs:subClassOf owl:Thing .
 
@@ -1507,6 +1513,7 @@ xsd:date a rdfs:Datatype .
     rdfs:domain :Package ;
     rdfs:isDefinedBy : ;
     rdfs:range :PackageEntity ;
+    rdfs:subPropertyOf :dependencyRelation ;
     owl:inverseOf :isDependencyOf .
 
 :Distribution a owl:Class ;

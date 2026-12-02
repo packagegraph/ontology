@@ -12,7 +12,7 @@ nuget:frameworkDependency a owl:ObjectProperty ;
     rdfs:domain nuget:NuGetPackage ;
     rdfs:isDefinedBy nuget: ;
     rdfs:range pkg:PackageEntity ;
-    rdfs:subPropertyOf pkg:dependsOn .
+    rdfs:subPropertyOf pkg:dependencyRelation .
 
 nuget:iconUrl a owl:DatatypeProperty ;
     rdfs:label "icon URL"@en ;

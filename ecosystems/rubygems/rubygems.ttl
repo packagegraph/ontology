@@ -26,7 +26,7 @@ rubygems:developmentDependency a owl:ObjectProperty ;
     rdfs:domain rubygems:Gem ;
     rdfs:isDefinedBy rubygems: ;
     rdfs:range pkg:PackageEntity ;
-    rdfs:subPropertyOf pkg:dependsOn .
+    rdfs:subPropertyOf pkg:dependencyRelation .
 
 rubygems:downloads a owl:DatatypeProperty ;
     rdfs:label "downloads"@en ;

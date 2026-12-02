@@ -81,12 +81,12 @@ nix:args a owl:DatatypeProperty ;
 
 nix:buildInputs a owl:ObjectProperty ;
     rdfs:label "build inputs"@en ;
-    IAO:0000115 "Runtime dependencies that are needed when the built package is executed. This maps to the general concept of a runtime dependency in the core ontology."@en ;
-    rdfs:comment "Runtime dependencies available to the package. In Nix, these are dependencies for the target platform."@en ;
+    IAO:0000115 "Inputs for the host platform available while building the derivation. The references retained by the built output determine its runtime closure."@en ;
+    rdfs:comment "Host-platform build inputs declared by a Nix derivation."@en ;
     rdfs:domain nix:StdenvMkDerivation ;
     rdfs:isDefinedBy nix: ;
     rdfs:range pkg:PackageEntity ;
-    rdfs:subPropertyOf pkg:dependsOn .
+    rdfs:subPropertyOf pkg:dependencyRelation .
 
 nix:buildPhase a owl:DatatypeProperty ;
     rdfs:label "build phase"@en ;

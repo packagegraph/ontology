@@ -25,7 +25,7 @@ hackage:buildDepends a owl:ObjectProperty ;
     rdfs:domain hackage:HackagePackage ;
     rdfs:isDefinedBy hackage: ;
     rdfs:range pkg:PackageEntity ;
-    rdfs:subPropertyOf pkg:dependsOn .
+    rdfs:subPropertyOf pkg:buildDependsOn .
 
 hackage:category a owl:DatatypeProperty ;
     rdfs:label "category"@en ;

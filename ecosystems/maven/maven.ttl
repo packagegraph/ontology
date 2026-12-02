@@ -32,7 +32,7 @@ maven:compileDependency a owl:ObjectProperty ;
     rdfs:domain maven:MavenArtifact ;
     rdfs:isDefinedBy maven: ;
     rdfs:range pkg:PackageEntity ;
-    rdfs:subPropertyOf pkg:dependsOn .
+    rdfs:subPropertyOf pkg:dependencyRelation .
 
 maven:groupId a owl:DatatypeProperty ;
     rdfs:label "group ID"@en ;
@@ -83,7 +83,7 @@ maven:providedDependency a owl:ObjectProperty ;
     rdfs:domain maven:MavenArtifact ;
     rdfs:isDefinedBy maven: ;
     rdfs:range pkg:PackageEntity ;
-    rdfs:subPropertyOf pkg:recommends .
+    rdfs:subPropertyOf pkg:dependencyRelation .
 
 maven:publishedTo a owl:ObjectProperty ;
     rdfs:label "published to"@en ;
@@ -118,11 +118,11 @@ maven:systemDependency a owl:ObjectProperty ;
 
 maven:testDependency a owl:ObjectProperty ;
     rdfs:label "test dependency"@en ;
-    IAO:0000115 "A test-scope dependency required only for compiling and running tests. Declared on Maven artifacts; not a build-time source-package dependency — see maven:scope and pkg:Dependency reification on the declaring POM for full context."@en ;
+    IAO:0000115 "A dependency declared on a Maven artifact for compiling and running its tests. Its predicate can be recorded as the dependencyType of a reified declaration."@en ;
     rdfs:domain maven:MavenArtifact ;
     rdfs:isDefinedBy maven: ;
     rdfs:range pkg:PackageEntity ;
-    rdfs:subPropertyOf pkg:dependsOn .
+    rdfs:subPropertyOf pkg:dependencyRelation .
 
 maven:DependencyExclusion a owl:Class ;
     rdfs:label "Dependency Exclusion"@en ;
@@ -225,6 +225,13 @@ maven:type a owl:DatatypeProperty ;
     rdfs:domain pkg:Dependency ;
     rdfs:isDefinedBy maven: ;
     rdfs:range xsd:string .
+
+maven:declarationOrder a owl:DatatypeProperty ;
+    rdfs:label "declaration order"@en ;
+    IAO:0000115 "The one-based position of a dependency declaration in the declaring package's dependency list or the POM's dependencyManagement list. Retain the order of the complete effective list when diagnosing an equal-depth Maven mediation decision."@en ;
+    rdfs:domain pkg:Dependency ;
+    rdfs:isDefinedBy maven: ;
+    rdfs:range xsd:integer .
 
 maven:dependencyClassifier a owl:DatatypeProperty ;
     rdfs:label "dependency classifier"@en ;

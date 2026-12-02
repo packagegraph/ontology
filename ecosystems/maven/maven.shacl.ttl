@@ -39,3 +39,24 @@ maven:POMShape a sh:NodeShape ;
 maven:ProfileShape a sh:NodeShape ;
     sh:property [ sh:datatype xsd:string ; sh:maxCount 1 ; sh:message "profileId must be at most one."@en ; sh:path maven:profileId ] ;
     sh:targetClass maven:Profile .
+
+maven:DeclarationOrderShape a sh:NodeShape ;
+    sh:targetSubjectsOf maven:declarationOrder ;
+    sh:property [ sh:path maven:declarationOrder ; sh:datatype xsd:integer ;
+            sh:minInclusive 1 ; sh:maxCount 1 ;
+            sh:message "A Maven declaration has at most one one-based position."@en ] .
+
+maven:DependencyListOrderShape a sh:NodeShape ;
+    sh:targetSubjectsOf pkg:hasDependency, maven:managesDependency ;
+    sh:sparql [
+        sh:message "Two declarations in the same dependency list have the same position."@en ;
+        sh:select """
+            PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+            PREFIX maven: <https://purl.org/packagegraph/ontology/maven#>
+            SELECT DISTINCT $this WHERE {
+                $this ?list ?first, ?other .
+                FILTER (?list IN (pkg:hasDependency, maven:managesDependency) && ?first != ?other)
+                ?first maven:declarationOrder ?i . ?other maven:declarationOrder ?j .
+                FILTER (?i = ?j)
+            }"""
+    ] .

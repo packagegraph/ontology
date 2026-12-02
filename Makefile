@@ -96,6 +96,7 @@ reason:
 test-cq:
 	@echo "Documented competency query regression tests..."
 	@$(PYTHON) scripts/test_competency_questions.py -v
+	@$(PYTHON) -m unittest discover -s tests -p 'test_impact_*.py' -v
 
 # ─── Version Consistency ─────────────────────────────────────────────────────
 

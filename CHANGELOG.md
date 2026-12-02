@@ -7,6 +7,14 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `maven:declarationOrder` preserves the order needed to investigate equal-depth mediation.
+
+### Changed
+
+- `pkg:dependencyRelation` covers dependencies across phases and scopes. `pkg:directlyDependsOn` projects declaration targets under that broad relation. `pkg:dependsOn` is reserved for operational requirements. Rebuild materialized entailments from preserved assertions when upgrading. Existing explicitly asserted operational requirements retain their meaning.
+
 ## [0.15.0] - 2026-09-24
 
 ### Changed

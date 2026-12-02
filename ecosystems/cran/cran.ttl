@@ -50,7 +50,7 @@ cran:linkingTo a owl:ObjectProperty ;
     rdfs:domain cran:CranPackage ;
     rdfs:isDefinedBy cran: ;
     rdfs:range pkg:PackageEntity ;
-    rdfs:subPropertyOf pkg:dependsOn .
+    rdfs:subPropertyOf pkg:buildDependsOn .
 
 cran:maintainer a owl:DatatypeProperty ;
     rdfs:label "maintainer"@en ;
