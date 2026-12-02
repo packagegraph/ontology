@@ -1,0 +1,282 @@
+@prefix mvn: <https://purl.org/packagegraph/ontology/maven#> .
+@prefix ex: <urn:jackson-smoke:> .
+@prefix pkg: <https://purl.org/packagegraph/ontology/core#> .
+@prefix sec: <https://purl.org/packagegraph/ontology/security#> .
+@prefix rpm: <https://purl.org/packagegraph/ontology/rpm#> .
+@prefix oci: <https://purl.org/packagegraph/ontology/oci#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+mvn:MavenEcosystem a pkg:Ecosystem ; rdfs:label "Maven" .
+ex:databind a pkg:PackageIdentity ; pkg:upstreamEcosystem mvn:MavenEcosystem ; rdfs:label "jackson-databind" ;
+    pkg:identityName "com.fasterxml.jackson.core:jackson-databind" ;
+    pkg:purl "pkg:maven/com.fasterxml.jackson.core/jackson-databind"^^xsd:anyURI .
+ex:cve a sec:Vulnerability ; rdfs:label "CVE-2022-42003" ; sec:cveId "CVE-2022-42003" ;
+    sec:aliasId "GHSA-jjjh-jjxp-wpff" ; sec:hasAffectedRange ex:branch12, ex:branch13, ex:leapRange .
+ex:branch12 a sec:AffectedRange ; sec:rangeType sec:range-ecosystem ;
+    prov:wasDerivedFrom <https://advisories.gitlab.com/maven/com.fasterxml.jackson.core/jackson-databind/CVE-2022-42003/> ;
+    sec:affectsIdentity ex:databind ; sec:affectsEcosystem mvn:MavenEcosystem ;
+    sec:affectsPackageName "com.fasterxml.jackson.core:jackson-databind" ;
+    sec:versionScheme "Maven ComparableVersion" ; sec:lowerBound "2.4.0-rc1" ;
+    sec:lowerBoundInclusive true ; sec:upperBound "2.12.7.1" ; sec:upperBoundInclusive false .
+ex:branch13 a sec:AffectedRange ; sec:rangeType sec:range-ecosystem ;
+    prov:wasDerivedFrom <https://advisories.gitlab.com/maven/com.fasterxml.jackson.core/jackson-databind/CVE-2022-42003/> ;
+    sec:affectsIdentity ex:databind ; sec:affectsEcosystem mvn:MavenEcosystem ;
+    sec:affectsPackageName "com.fasterxml.jackson.core:jackson-databind" ;
+    sec:versionScheme "Maven ComparableVersion" ; sec:lowerBound "2.13.0" ;
+    sec:lowerBoundInclusive true ; sec:upperBound "2.13.4.2" ; sec:upperBoundInclusive false .
+# One affected branch suffices for the identifier control.
+ex:ghsa a sec:Vulnerability ; rdfs:label "GHSA-mhm7-754m-9p8w" ;
+    sec:osvId "GHSA-mhm7-754m-9p8w" ; sec:hasAffectedRange ex:branch18 .
+ex:branch18 a sec:AffectedRange ; sec:rangeType sec:range-ecosystem ;
+    prov:wasDerivedFrom <https://github.com/FasterXML/jackson-databind/security/advisories/GHSA-mhm7-754m-9p8w> ;
+    sec:affectsIdentity ex:databind ; sec:affectsEcosystem mvn:MavenEcosystem ;
+    sec:affectsPackageName "com.fasterxml.jackson.core:jackson-databind" ;
+    sec:versionScheme "Maven ComparableVersion" ; sec:lowerBound "2.18.0" ;
+    sec:lowerBoundInclusive true ; sec:upperBound "2.18.8" ; sec:upperBoundInclusive true .
+
+ex:snapshot a pkg:DataSnapshot ; rdfs:label "December 2 Jackson audit inputs" ;
+    pkg:snapshotTimestamp "2026-12-02T19:57:00Z"^^xsd:dateTime ;
+    pkg:snapshotSource "Versioned Maven POMs and resolution TSVs, signed SUSE RPMs, vendor advisories and image RPM manifests, pinned Jenkins HPIs, and the two digest-addressed platform manifests in the local OCI layout." .
+ex:audit a prov:Agent ; rdfs:label "Jackson inventory audit" .
+ex:replay a prov:SoftwareAgent ; rdfs:label "Jackson inventory replay.py" .
+ex:redHat a prov:Organization ; rdfs:label "Red Hat Product Security" .
+ex:suse a prov:Organization ; rdfs:label "SUSE Security" .
+ex:eapAdvisory a pkg:DataSnapshot ; rdfs:label "Red Hat RHSA-2023:0553" ;
+    pkg:snapshotSource "Dated JBoss EAP 7.4 for RHEL 8 affected_release entry in the Red Hat per-CVE record, retrieved document SHA-256 616e0b4bd8c990f42943107f1437e6d24e8fc3660cebcb4efc483b8cb29aeabc" ;
+    pkg:snapshotTimestamp "2023-01-31T00:00:00Z"^^xsd:dateTime .
+ex:jenkinsAdvisory a pkg:DataSnapshot ; rdfs:label "Red Hat RHSA-2023:3663, CSAF revision 3" ;
+    pkg:snapshotSource "Red Hat CSAF product status for CVE-2022-42003, document SHA-256 fbd9abde3532dd6fc09e87dfac376ba8010f33b6b8eb84fb0a238036e865e7ae" ;
+    pkg:snapshotTimestamp "2026-11-26T23:11:28Z"^^xsd:dateTime .
+ex:suseAdvisory a pkg:DataSnapshot ; rdfs:label "SUSE-SU-2022:3995-1" ;
+    pkg:snapshotSource "SUSE OSV advisory for openSUSE Leap 15.3, document SHA-256 3d8f50e16f9eb48b25f1f5c6d9245c3e034c1bad8de7065aa5d656cecfe008d3" ;
+    pkg:snapshotTimestamp "2022-11-15T15:49:59Z"^^xsd:dateTime .
+ex:leapRange a sec:AffectedRange ; sec:rangeType sec:range-ecosystem ;
+    sec:affectsIdentity ex:suseId ; sec:affectsEcosystem ex:rpmEco ; sec:affectsRelease ex:leap153 ;
+    sec:affectsPackageName "jackson-databind" ; sec:versionScheme "RPM EVR" ;
+    sec:hasRangeEvent [ a sec:RangeEvent ; sec:eventType sec:event-introduced ; sec:eventVersion "0" ],
+        [ a sec:RangeEvent ; sec:eventType sec:event-fixed ; sec:eventVersion "2.13.4.2-150200.3.12.1" ] ;
+    sec:upperBound "2.13.4.2-150200.3.12.1" ; sec:upperBoundInclusive false ;
+    prov:wasDerivedFrom <https://ftp.suse.com/pub/projects/security/osv/SUSE-SU-2022:3995-1.json> .
+ex:suseId a pkg:PackageIdentity ; pkg:identityName "jackson-databind" ; rdfs:label "jackson-databind" .
+ex:rpmEco a pkg:Ecosystem ; rdfs:label "openSUSE RPM" .
+ex:leap153 a pkg:DistributionRelease ; rdfs:label "openSUSE Leap 15.3" ;
+    pkg:releaseCodename "Leap 15.3" ; pkg:releaseVersion "15.3" ; pkg:repoType "updates" ;
+    pkg:partOfDistribution ex:opensuse .
+ex:opensuse a pkg:Distribution ; pkg:distributionName "openSUSE" ; rdfs:label "openSUSE" ;
+    pkg:hasRelease ex:leap153 ; pkg:partOfEcosystem ex:rpmEco .
+ex:before pkg:isVersionOf ex:suseId ; pkg:partOfRelease ex:leap153 ; pkg:targetArchitecture ex:noarch .
+ex:fixed pkg:isVersionOf ex:suseId ; pkg:partOfRelease ex:leap153 ; pkg:targetArchitecture ex:noarch .
+ex:docs pkg:partOfRelease ex:leap153 ; pkg:targetArchitecture ex:noarch .
+ex:before a rpm:BinaryRPM ; pkg:packageName "jackson-databind" ;
+    pkg:hasVersion [ a pkg:Version ; pkg:versionString "2.13.0" ; rpm:release "150200.3.9.1" ] ;
+    rpm:sourceRPM "jackson-databind-2.13.0-150200.3.9.1.src.rpm" ;
+    pkg:installsFile ex:beforeFile ; pkg:packagesUpstream ex:beforeClaim .
+ex:beforeFile a pkg:InstalledFile ; pkg:installedFilePath "/usr/share/java/jackson-databind.jar" ;
+    pkg:hasChecksumOnFile [ a pkg:Checksum ; pkg:checksumAlgorithm "SHA-256" ;
+        pkg:checksumValue "e5c9bdabbd744b5fdfb59c91654b45316eedb84ac24a6c8a3525826af224555f" ] .
+ex:fixed a rpm:BinaryRPM ; pkg:packageName "jackson-databind" ;
+    pkg:hasVersion [ a pkg:Version ; pkg:versionString "2.13.4.2" ; rpm:release "150200.3.12.1" ] ;
+    rpm:sourceRPM "jackson-databind-2.13.4.2-150200.3.12.1.src.rpm" ;
+    pkg:installsFile ex:fixedFile ; pkg:packagesUpstream ex:fixedClaim .
+ex:fixedFile a pkg:InstalledFile ; pkg:installedFilePath "/usr/share/java/jackson-databind.jar" ;
+    pkg:hasChecksumOnFile [ a pkg:Checksum ; pkg:checksumAlgorithm "SHA-256" ;
+        pkg:checksumValue "875a5311b4bf34a09182c68367d1fc31352d9508d52c924cd2ab35a1335d53c1" ] .
+<urn:jackson-smoke:maven/com.fasterxml.jackson.core/jackson-databind/2.13.4.2>
+    pkg:hasChecksum [ a pkg:Checksum ; pkg:checksumAlgorithm "SHA-256" ;
+        pkg:checksumValue "ba1a368137f9b92f48dd07f299ff7a782a69487b853ef5578215426fcde8f08b" ] ;
+    prov:wasDerivedFrom <https://repo.maven.apache.org/maven2/com/fasterxml/jackson/core/jackson-databind/2.13.4.2/jackson-databind-2.13.4.2.jar> .
+ex:docs a rpm:BinaryRPM ; pkg:packageName "jackson-databind-javadoc" ;
+    pkg:hasVersion [ a pkg:Version ; pkg:versionString "2.13.4.2" ; rpm:release "150200.3.12.1" ] ;
+    rpm:sourceRPM "jackson-databind-2.13.4.2-150200.3.12.1.src.rpm" .
+ex:beforeClaim a pkg:QualifiedPackageCorrespondence ; pkg:correspondenceTarget ex:databind ;
+    pkg:correspondenceVersion "2.13.0" ; pkg:claimKind "provides" ;
+    pkg:correspondenceMethod "Read the versioned Maven Provide from the signature-verified openSUSE RPM header." ;
+    pkg:correspondenceSnapshot ex:snapshot ;
+    pkg:correspondenceEvidence "mvn(com.fasterxml.jackson.core:jackson-databind) = 2.13.0 (RPM SHA-256 783afcf120d70cd58dab6ec75444868a7f2a93739f7505113e797ed2bca17491)" ;
+    pkg:correspondenceAssessedAt "2026-12-02T19:57:00Z"^^xsd:dateTime .
+ex:fixedClaim a pkg:QualifiedPackageCorrespondence ; pkg:correspondenceTarget ex:databind ;
+    pkg:correspondenceVersion "2.13.4.2" ; pkg:claimKind "provides" ;
+    pkg:correspondenceMethod "Read the versioned Maven Provide from the signature-verified openSUSE RPM header." ;
+    pkg:correspondenceSnapshot ex:snapshot ;
+    pkg:correspondenceEvidence "mvn(com.fasterxml.jackson.core:jackson-databind) = 2.13.4.2 (RPM SHA-256 627d84963082c9514a74d9e20c87a2f2b3653befa8bbeffa085bbcdcca32b262)" ;
+    pkg:correspondenceAssessedAt "2026-12-02T19:57:00Z"^^xsd:dateTime .
+
+# RPM dispositions are reconstructed from the vendor's CVE-specific product records.
+# Times use the source's dated EAP affected_release entry, the SUSE advisory's
+# publication, and the release timestamp of the exact Red Hat CSAF revision read.
+ex:eap a rpm:BinaryRPM ; pkg:packageName "eap7-jackson-databind" ;
+    pkg:memberOfPackageSet <cpe:/a:redhat:jboss_enterprise_application_platform:7.4::el8> ;
+    pkg:targetArchitecture ex:noarch ;
+    pkg:hasVersion [ a pkg:Version ; pkg:versionString "2.12.7" ; rpm:release "1.redhat_00003.1.el8eap" ; rpm:epoch "0"^^xsd:int ] .
+ex:plugins a rpm:BinaryRPM ; pkg:packageName "jenkins-2-plugins" ;
+    pkg:memberOfPackageSet <cpe:/a:redhat:ocp_tools:4.11::el8> ; pkg:targetArchitecture ex:noarch ;
+    pkg:hasVersion [ a pkg:Version ; pkg:versionString "4.11.1686831822" ; rpm:release "1.el8" ; rpm:epoch "0"^^xsd:int ] .
+ex:server a rpm:BinaryRPM ; pkg:packageName "jenkins" ;
+    pkg:memberOfPackageSet <cpe:/a:redhat:ocp_tools:4.11::el8> ; pkg:targetArchitecture ex:noarch ;
+    pkg:hasVersion [ a pkg:Version ; pkg:versionString "2.401.1.1686831596" ; rpm:release "3.el8" ; rpm:epoch "0"^^xsd:int ] .
+ex:noarch a pkg:Architecture ; pkg:architectureName "noarch" .
+<cpe:/a:redhat:ocp_tools:4.11::el8> a pkg:PackageSet ; rdfs:label "OpenShift Developer Tools and Services for OCP 4.11" .
+<cpe:/a:redhat:jboss_enterprise_application_platform:7.4::el8> a pkg:PackageSet ; rdfs:label "JBoss EAP 7.4 for RHEL 8" .
+ex:eapFix a sec:AttributedAssessment ; sec:assessmentSubject ex:eap ; prov:wasAttributedTo ex:redHat ;
+    sec:assessesVulnerability ex:cve ; sec:assessmentStatus sec:status-fixed ;
+    sec:assessmentMethod "Red Hat per-CVE product and EVR match" ;
+    sec:assessedAt "2023-01-31T00:00:00Z"^^xsd:dateTime ; sec:assessedAgainstSnapshot ex:eapAdvisory ;
+    prov:wasDerivedFrom <https://access.redhat.com/errata/RHSA-2023:0553>,
+        <https://access.redhat.com/hydra/rest/securitydata/cve/CVE-2022-42003.json> .
+ex:pluginFix a sec:AttributedAssessment ; sec:assessmentSubject ex:plugins ; prov:wasAttributedTo ex:redHat ;
+    sec:assessesVulnerability ex:cve ; sec:assessmentStatus sec:status-fixed ;
+    sec:assessmentMethod "Red Hat per-CVE product and EVR match" ;
+    sec:assessedAt "2026-11-26T23:11:28Z"^^xsd:dateTime ; sec:assessedAgainstSnapshot ex:jenkinsAdvisory ;
+    prov:wasDerivedFrom <https://security.access.redhat.com/data/csaf/v2/advisories/2023/rhsa-2023_3663.json> .
+ex:serverVerdict a sec:AttributedAssessment ; sec:assessmentSubject ex:server ; prov:wasAttributedTo ex:redHat ;
+    sec:assessesVulnerability ex:cve ; sec:assessmentStatus sec:status-not-affected ;
+    sec:assessmentJustification sec:just-vulnerable-code-not-present ;
+    sec:assessmentMethod "Red Hat per-CVE product and EVR match" ;
+    sec:assessedAt "2026-11-26T23:11:28Z"^^xsd:dateTime ; sec:assessedAgainstSnapshot ex:jenkinsAdvisory ;
+    prov:wasDerivedFrom <https://security.access.redhat.com/data/csaf/v2/advisories/2023/rhsa-2023_3663.json> .
+ex:leapFix a sec:AttributedAssessment ; sec:assessmentSubject ex:fixed ; prov:wasAttributedTo ex:suse ;
+    sec:assessesVulnerability ex:cve ; sec:assessmentStatus sec:status-fixed ;
+    sec:assessmentMethod "Published fixed EVR for jackson-databind on openSUSE Leap 15.3." ;
+    sec:assessedAt "2022-11-15T15:49:59Z"^^xsd:dateTime ; sec:assessedAgainstSnapshot ex:suseAdvisory ;
+    prov:wasDerivedFrom <https://ftp.suse.com/pub/projects/security/osv/SUSE-SU-2022:3995-1.json> .
+# The audit records an explicit distinction made in the advisory's prose.
+# The audit timestamp dates this reading. The machine range remains as published.
+ex:upstreamException a sec:AttributedAssessment ; prov:wasAttributedTo ex:audit ;
+    sec:assessmentSubject <urn:jackson-smoke:maven/com.fasterxml.jackson.core/jackson-databind/2.13.4.1> ;
+    sec:assessesVulnerability ex:cve ; sec:assessmentStatus sec:status-fixed ;
+    sec:assessmentMethod "Read GitLab's explicit statement that 2.13.4.1 contains the code fix and 2.13.4.2 corrects a separate missing BOM." ;
+    sec:assessedAt "2026-12-02T19:57:00Z"^^xsd:dateTime ; sec:assessedAgainstSnapshot ex:snapshot ;
+    prov:wasDerivedFrom <https://advisories.gitlab.com/maven/com.fasterxml.jackson.core/jackson-databind/CVE-2022-42003/> .
+ex:jenkins a oci:ImageManifest ; rdfs:label "Red Hat OpenShift Jenkins, June 2023 amd64 manifest" ;
+    oci:platformArch "amd64" ; oci:platformOs "linux" ;
+    oci:imageDigest "sha256:e93d570f858c6608fe9dc76fb8019b4d48fc6db8ca885e59c769bacac3a636bb" ;
+    oci:installedPackage ex:plugins, ex:server ;
+    prov:wasDerivedFrom <https://catalog.redhat.com/api/containers/v1/images/id/64902ead737da72246cd7280/rpm-manifest> .
+
+# Immutable image source revisions and plugin pins. The HPI-to-JAR edges were
+# measured from publisher bytes. The image-to-HPI path is build evidence.
+ex:jenkinsSep a oci:ImageManifest ; rdfs:label "Red Hat OpenShift Jenkins, September 2022 amd64 manifest" ;
+    oci:platformArch "amd64" ; oci:platformOs "linux" ;
+    oci:imageDigest "sha256:bcba3a3ef749e67e6a9e1a1746a3f04dd954c552df9fe9641cf6f1ce295eef29" ;
+    oci:installedPackage ex:pluginsSep ;
+    prov:wasDerivedFrom <https://catalog.redhat.com/api/containers/v1/images/id/6320b8584841f1737e2c1a1a/rpm-manifest>,
+        <https://github.com/openshift/jenkins/tree/7744da627455b5462493795d382b63bd769528f6> .
+ex:pluginsSep a rpm:BinaryRPM ; pkg:packageName "jenkins-2-plugins" ;
+    pkg:memberOfPackageSet <cpe:/a:redhat:ocp_tools:4.11::el8> ; pkg:targetArchitecture ex:noarch ;
+    pkg:hasVersion [ a pkg:Version ; pkg:versionString "4.11.1663082208" ; rpm:release "1.el8" ] .
+ex:jenkins prov:wasDerivedFrom <https://github.com/openshift/jenkins/tree/2b4ff4a28a12cfdcda0fdb40fc33caa5cc9b8247> .
+<https://github.com/openshift/jenkins/tree/7744da627455b5462493795d382b63bd769528f6> dcterms:hasPart
+    <https://github.com/openshift/jenkins/blob/7744da627455b5462493795d382b63bd769528f6/2/contrib/openshift/bundle-plugins.txt> .
+<https://github.com/openshift/jenkins/blob/7744da627455b5462493795d382b63bd769528f6/2/contrib/openshift/bundle-plugins.txt> dcterms:references ex:hpiSep .
+<https://github.com/openshift/jenkins/tree/2b4ff4a28a12cfdcda0fdb40fc33caa5cc9b8247> dcterms:hasPart
+    <https://github.com/openshift/jenkins/blob/2b4ff4a28a12cfdcda0fdb40fc33caa5cc9b8247/2/contrib/openshift/bundle-plugins.txt> .
+<https://github.com/openshift/jenkins/blob/2b4ff4a28a12cfdcda0fdb40fc33caa5cc9b8247/2/contrib/openshift/bundle-plugins.txt> dcterms:references ex:hpiJune .
+ex:hpiSep a pkg:Package ; pkg:packageName "jackson2-api" ;
+    pkg:hasVersion [ a pkg:Version ; pkg:versionString "2.13.2.20220328-273.v11d70a_b_a_1a_52" ] ;
+    pkg:hasEmbedding [ a pkg:EmbeddedPackage ; pkg:embeddingContainer ex:hpiSep ;
+        pkg:embeddingTarget <urn:jackson-smoke:maven/com.fasterxml.jackson.core/jackson-databind/2.13.2.2> ;
+        pkg:embeddingPath "WEB-INF/lib/jackson-databind-2.13.2.2.jar" ; pkg:embeddingKind "nested JAR" ] .
+ex:hpiJune a pkg:Package ; pkg:packageName "jackson2-api" ;
+    pkg:hasVersion [ a pkg:Version ; pkg:versionString "2.15.2-350.v0c2f3f8fc595" ] ;
+    pkg:hasEmbedding [ a pkg:EmbeddedPackage ; pkg:embeddingContainer ex:hpiJune ;
+        pkg:embeddingTarget <urn:jackson-smoke:maven/com.fasterxml.jackson.core/jackson-databind/2.15.2> ;
+        pkg:embeddingPath "WEB-INF/lib/jackson-databind-2.15.2.jar" ; pkg:embeddingKind "nested JAR" ] .
+
+# Red Hat's catalog manifests list 403 RPMs in June and 375 in September.
+# The audit retained the two product records in June and one in September.
+ex:jenkinsRpms a oci:InventoryObservation ; oci:inventoryManifest ex:jenkins ;
+    oci:inventorySnapshot ex:snapshot ; oci:inventoryScope oci:scope-os-packages ; oci:inventoryComplete false ;
+    oci:inventoryMethod "Selected the Jenkins server and plugin records from the Red Hat image RPM manifest." ;
+    oci:observedPackage ex:plugins, ex:server ;
+    prov:wasDerivedFrom <https://catalog.redhat.com/api/containers/v1/images/id/64902ead737da72246cd7280/rpm-manifest> .
+ex:jenkinsSepRpms a oci:InventoryObservation ; oci:inventoryManifest ex:jenkinsSep ;
+    oci:inventorySnapshot ex:snapshot ; oci:inventoryScope oci:scope-os-packages ; oci:inventoryComplete false ;
+    oci:inventoryMethod "Selected the Jenkins plugin RPM record from the Red Hat image RPM manifest." ;
+    oci:observedPackage ex:pluginsSep ;
+    prov:wasDerivedFrom <https://catalog.redhat.com/api/containers/v1/images/id/6320b8584841f1737e2c1a1a/rpm-manifest> .
+
+# The audit-built manifests are immutable controls. Each descriptor belongs to
+# one manifest. The three uncompressed tar blobs are shared.
+ex:index a oci:ImageIndex ; rdfs:label "Two-manifest local Jackson inventory experiment" ;
+    oci:hasManifest ex:live, ex:removed .
+ex:live a oci:ImageManifest ; rdfs:label "Local control, private JAR added after whiteout" ;
+    oci:platformArch "amd64" ; oci:platformOs "linux" ;
+    oci:imageDigest "sha256:9f3418012be89b5032616448f73761aef2f0d6951184a2fc6018c703cb29270f" ;
+    oci:hasLayerDescriptor ex:liveBase, ex:liveRemove, ex:liveAdd .
+ex:removed a oci:ImageManifest ; rdfs:label "Local control, private JAR removed by whiteout" ;
+    oci:platformArch "arm64" ; oci:platformOs "linux" ;
+    oci:imageDigest "sha256:c7d4702fc964c0c116b91f132e4ac2a13841b676d93acb1bd156043c96ef79cb" ;
+    oci:hasLayerDescriptor ex:removedBase, ex:removedAdd, ex:removedRemove .
+ex:liveBase a oci:LayerDescriptor ; oci:descriptorIndex 0 ; oci:descriptorLayer ex:base .
+ex:liveRemove a oci:LayerDescriptor ; oci:descriptorIndex 1 ; oci:descriptorLayer ex:remove .
+ex:liveAdd a oci:LayerDescriptor ; oci:descriptorIndex 2 ; oci:descriptorLayer ex:add .
+ex:removedBase a oci:LayerDescriptor ; oci:descriptorIndex 0 ; oci:descriptorLayer ex:base .
+ex:removedAdd a oci:LayerDescriptor ; oci:descriptorIndex 1 ; oci:descriptorLayer ex:add .
+ex:removedRemove a oci:LayerDescriptor ; oci:descriptorIndex 2 ; oci:descriptorLayer ex:remove .
+ex:base a oci:ImageLayer ;
+    oci:diffId "sha256:b8cbade10d1b6753ca66d40255806932363764652626a0088df0af7bb9aaef05" .
+ex:add a oci:ImageLayer ; oci:containsFile ex:privateJar ;
+    oci:diffId "sha256:ebb8ad18a7cda9edcf9b36102e0c118ab85597f52793348dc2bd28bbdaa26ff4" .
+ex:remove a oci:ImageLayer ; oci:whiteoutFor "app/lib/.wh.jackson-databind.jar" ;
+    oci:diffId "sha256:9510fd16f844b6e9d0b9ebd00c9acfc45b6fde505991e53340433181f166df04" .
+ex:privateJar a pkg:InstalledFile ; pkg:installedFilePath "/app/lib/jackson-databind.jar" ;
+    pkg:materializesPackage <urn:jackson-smoke:maven/com.fasterxml.jackson.core/jackson-databind/2.13.0> ;
+    pkg:hasChecksumOnFile [ a pkg:Checksum ; pkg:checksumAlgorithm "SHA-256" ;
+        pkg:checksumValue "9c826d27176268777adcf97e1c6e2051c7e33a7aaa2c370c2e8c6077fd9da3f4" ] .
+
+ex:liveRpms a oci:InventoryObservation ; oci:inventoryManifest ex:live ;
+    oci:inventorySnapshot ex:snapshot ; oci:inventoryScope oci:scope-os-packages ; oci:inventoryComplete true ;
+    oci:inventoryMethod "rpm -qa on the final fixture RPM database (layers.py)" ; oci:observedPackage ex:fixed .
+ex:removedRpms a oci:InventoryObservation ; oci:inventoryManifest ex:removed ;
+    oci:inventorySnapshot ex:snapshot ; oci:inventoryScope oci:scope-os-packages ; oci:inventoryComplete true ;
+    oci:inventoryMethod "rpm -qa on the final fixture RPM database (layers.py)" ; oci:observedPackage ex:fixed .
+
+# All regular paths from these two local manifests after replaying the whiteouts.
+# Directories were excluded by the collection method. Archive members were not scanned.
+ex:liveFiles a oci:InventoryObservation ; oci:inventoryManifest ex:live ;
+    oci:inventorySnapshot ex:snapshot ; oci:inventoryScope oci:scope-merged-files ; oci:inventoryComplete true ;
+    oci:inventoryMethod "Enumerated regular files from uncompressed fixture tar layers in manifest order, applying whiteouts (layers.py)." ;
+    oci:observedFile ex:fixedFile, ex:credits, ex:readme, ex:versionText, ex:license, ex:mavenMetadata, ex:pom, ex:rpmDatabase, ex:privateJar .
+ex:removedFiles a oci:InventoryObservation ; oci:inventoryManifest ex:removed ;
+    oci:inventorySnapshot ex:snapshot ; oci:inventoryScope oci:scope-merged-files ; oci:inventoryComplete true ;
+    oci:inventoryMethod "Enumerated regular files from uncompressed fixture tar layers in manifest order, applying whiteouts (layers.py)." ;
+    oci:observedFile ex:fixedFile, ex:credits, ex:readme, ex:versionText, ex:license, ex:mavenMetadata, ex:pom, ex:rpmDatabase .
+ex:credits a pkg:InstalledFile ; pkg:installedFilePath "/usr/share/doc/packages/jackson-databind/CREDITS-2.x" .
+ex:readme a pkg:InstalledFile ; pkg:installedFilePath "/usr/share/doc/packages/jackson-databind/README.md" .
+ex:versionText a pkg:InstalledFile ; pkg:installedFilePath "/usr/share/doc/packages/jackson-databind/VERSION-2.x" .
+ex:license a pkg:InstalledFile ; pkg:installedFilePath "/usr/share/licenses/jackson-databind/LICENSE" .
+ex:mavenMetadata a pkg:InstalledFile ; pkg:installedFilePath "/usr/share/maven-metadata/jackson-databind.xml" .
+ex:pom a pkg:InstalledFile ; pkg:installedFilePath "/usr/share/maven-poms/jackson-databind.pom" .
+ex:rpmDatabase a pkg:InstalledFile ; pkg:installedFilePath "/var/lib/rpm/rpmdb.sqlite" .
+
+# Both measurements use the same two observed root releases and the same TSVs.
+# Each method was computable for both roots. Their selection rules differ.
+<urn:sha256:d3639af30dafc1ddc038291179526ec50d53445e3878ecf64120498f9e1bef94> a prov:Entity ; rdfs:seeAlso <spring-boot-starter-web.tsv> .
+<urn:jackson-smoke:spring-boot-starter-web.tsv> a pkg:ScopedDependencyResolution ;
+    pkg:resolutionScope mvn:RuntimeClasspath ; pkg:resolutionComplete true ;
+    prov:wasDerivedFrom <urn:sha256:d3639af30dafc1ddc038291179526ec50d53445e3878ecf64120498f9e1bef94> ;
+    pkg:resolvedForRoot <urn:jackson-smoke:maven/org.springframework.boot/spring-boot-starter-web/2.7.3> ;
+    pkg:resolvedByMethod "Maven 3.9.11 / Maven Resolver 1.9.24" ; pkg:resolvedAgainstSnapshot ex:snapshot .
+<urn:sha256:f81b960b38a219ed27af3c6ec95dd3a272990968803118cd699391b24bf2a61f> a prov:Entity ; rdfs:seeAlso <web-with-fix.tsv> .
+<urn:jackson-smoke:web-with-fix.tsv> a pkg:ScopedDependencyResolution ;
+    pkg:resolutionScope mvn:RuntimeClasspath ; pkg:resolutionComplete true ;
+    prov:wasDerivedFrom <urn:sha256:f81b960b38a219ed27af3c6ec95dd3a272990968803118cd699391b24bf2a61f> ;
+    pkg:resolvedForRoot <urn:jackson-smoke:maven/org.example.inventory/web-with-fix/1> ;
+    pkg:resolvedByMethod "Maven 3.9.11 / Maven Resolver 1.9.24" ; pkg:resolvedAgainstSnapshot ex:snapshot .
+ex:rootPopulation a prov:Collection ; rdfs:label "The two roots in the captured Maven resolution TSVs" ;
+    prov:hadMember <urn:jackson-smoke:maven/org.springframework.boot/spring-boot-starter-web/2.7.3>,
+        <urn:jackson-smoke:maven/org.example.inventory/web-with-fix/1> .
+ex:compileRuntime rdfs:label "Selected compile and runtime Maven edges" .
+ex:unionCount a sec:BlastRadiusMeasurement ; sec:measuredVulnerability ex:cve ;
+    sec:measurementPopulation ex:rootPopulation ; sec:countingUnit pkg:Package ; sec:dependencyScope ex:compileRuntime ;
+    sec:measurementMethod "Count distinct sample roots reaching an in-range Databind release by any path in the union of the two compile/runtime edge sets." ;
+    sec:measurementSnapshot ex:snapshot ; prov:generatedAtTime "2026-12-02T19:57:00Z"^^xsd:dateTime ;
+    sec:impactCount 2 ; sec:unresolvedCount 0 .
+ex:scopedCount a sec:BlastRadiusMeasurement ; sec:measuredVulnerability ex:cve ;
+    sec:measurementPopulation ex:rootPopulation ; sec:countingUnit pkg:Package ; sec:dependencyScope ex:compileRuntime ;
+    sec:measurementMethod "Count distinct sample roots whose own mediated compile/runtime resolution selected a Databind release in a published interval." ;
+    sec:measurementSnapshot ex:snapshot ; prov:generatedAtTime "2026-12-02T19:57:00Z"^^xsd:dateTime ;
+    sec:impactCount 1 ; sec:unresolvedCount 0 .
