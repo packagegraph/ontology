@@ -177,3 +177,22 @@ ex:cve-2024-1234 sec:hasCVSSScore ex:cve-2024-1234-cvss-v2 , ex:cve-2024-1234-cv
     sec:epssScore "0.00532"^^xsd:decimal ;
     sec:epssPercentile "0.72100"^^xsd:decimal ;
     sec:epssAssessmentDate "2026-06-04"^^xsd:date .
+
+
+# VulnerabilityAssessment example (VEX: fixed via backport in container base image)
+ex:assessment-glibc-fixed a sec:VulnerabilityAssessment ;
+    sec:assessmentSubject ex:glibc-rpm ;
+    sec:assessesVulnerability ex:cve-2024-1234 ;
+    sec:assessmentStatus sec:status-fixed ;
+    sec:exposureKind sec:exposure-packaged ;
+    sec:evidencePath "app -> glibc via rpm:requires" ;
+    sec:assessedAt "2024-03-20T00:00:00Z"^^xsd:dateTime ;
+    sec:assessmentMethod "security-scan/v1" ;
+    sec:assessedAgainstSnapshot ex:snapshot-example ;
+    sec:assessmentConfidence "0.9"^^xsd:decimal ;
+    rdfs:label "glibc fixed for CVE-2024-1234" .
+
+ex:snapshot-example a pkg:DataSnapshot ;
+    pkg:snapshotSource "example" ;
+    pkg:snapshotTimestamp "2024-03-20T00:00:00Z"^^xsd:dateTime ;
+    rdfs:label "example snapshot" .

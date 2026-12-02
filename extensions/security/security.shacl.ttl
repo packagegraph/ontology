@@ -14,13 +14,63 @@ sec:AffectedRangeShape a sh:NodeShape ;
             sh:minCount 1 ;
             sh:path sec:rangeType ],
         [ sh:class sec:RangeEvent ;
-            sh:message "An affected range must have at least one range event."@en ;
-            sh:minCount 1 ;
+            sh:message "An affected range may have zero or more range events (legacy discrete events). Use lowerBound/upperBound for the canonical single interval."@en ;
             sh:path sec:hasRangeEvent ],
         [ sh:class pkg:Ecosystem ;
             sh:maxCount 1 ;
             sh:message "An affected range can have at most one ecosystem."@en ;
-            sh:path sec:affectsEcosystem ] ;
+            sh:path sec:affectsEcosystem ],
+        [ sh:datatype xsd:string ;
+            sh:maxCount 1 ;
+            sh:message "A range can have at most one lower bound."@en ;
+            sh:path sec:lowerBound ],
+        [ sh:datatype xsd:boolean ;
+            sh:maxCount 1 ;
+            sh:message "Lower-bound inclusive flag must be at most one boolean."@en ;
+            sh:path sec:lowerBoundInclusive ],
+        [ sh:datatype xsd:string ;
+            sh:maxCount 1 ;
+            sh:message "A range can have at most one upper bound."@en ;
+            sh:path sec:upperBound ],
+        [ sh:datatype xsd:boolean ;
+            sh:maxCount 1 ;
+            sh:message "Upper-bound inclusive flag must be at most one boolean."@en ;
+            sh:path sec:upperBoundInclusive ],
+        [ sh:datatype xsd:string ;
+            sh:maxCount 1 ;
+            sh:message "A range can have at most one limit."@en ;
+            sh:path sec:limitEvent ],
+        [ sh:datatype xsd:string ;
+            sh:message "Enumerated affected versions (zero or more)."@en ;
+            sh:path sec:affectedVersionString ],
+        [ sh:class pkg:PackageIdentity ;
+            sh:maxCount 1 ;
+            sh:message "An affected range can link to at most one PackageIdentity."@en ;
+            sh:path sec:affectsIdentity ],
+        [ sh:datatype xsd:anyURI ;
+            sh:maxCount 1 ;
+            sh:message "An affected range can have at most one affectsPurl."@en ;
+            sh:path sec:affectsPurl ],
+        [ sh:class pkg:DistributionRelease ;
+            sh:maxCount 1 ;
+            sh:message "An affected range can have at most one affectsRelease."@en ;
+            sh:path sec:affectsRelease ],
+        [ sh:datatype xsd:string ;
+            sh:maxCount 1 ;
+            sh:message "Version scheme must be at most one string."@en ;
+            sh:path sec:versionScheme ] ;
+    sh:targetClass sec:AffectedRange .
+
+sec:AffectedRangeSingleIntervalShape a sh:NodeShape ;
+    sh:sparql [ sh:message "An AffectedRange must not contain more than one introduced and more than one fixed/last_affected event (use separate AffectedRange nodes per branch)."@en ;
+            sh:select """
+                    PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
+                    SELECT $this WHERE {
+                        { SELECT $this (COUNT(?e) AS ?c) WHERE { $this sec:hasRangeEvent ?e . ?e sec:eventType sec:event-introduced } GROUP BY $this HAVING (?c > 1) }
+                        UNION
+                        { SELECT $this (COUNT(?e2) AS ?c2) WHERE { $this sec:hasRangeEvent ?e2 . ?e2 sec:eventType ?t . FILTER(?t IN (sec:event-fixed, sec:event-last-affected)) } GROUP BY $this HAVING (?c2 > 1) }
+                    }
+                """ ] ;
     sh:targetClass sec:AffectedRange .
 
 sec:CVEShape a sh:NodeShape ;
@@ -146,4 +196,25 @@ sec:EPSSAssessmentShape a sh:NodeShape ;
             sh:minCount 1 ;
             sh:path sec:epssAssessmentDate ] ;
     sh:targetClass sec:EPSSAssessment .
+
+sec:VulnerabilityAssessmentShape a sh:NodeShape ;
+    sh:property [ sh:path sec:assessmentSubject ; sh:minCount 1 ; sh:maxCount 1 ; sh:class pkg:PackageEntity ; sh:message "An assessment must have exactly one subject."@en ],
+        [ sh:path sec:assessesVulnerability ; sh:minCount 1 ; sh:maxCount 1 ; sh:class sec:Vulnerability ; sh:message "An assessment must assess exactly one vulnerability."@en ],
+        [ sh:path sec:assessmentStatus ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( sec:status-affected sec:status-not-affected sec:status-fixed sec:status-under-investigation sec:status-unknown ) ; sh:message "Status must be one of affected/not_affected/fixed/under_investigation/unknown."@en ],
+        [ sh:path sec:assessedAt ; sh:datatype xsd:dateTime ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "An assessment must have exactly one assessedAt."@en ],
+        [ sh:path sec:assessmentMethod ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "An assessment must have exactly one method."@en ],
+        [ sh:path sec:assessedAgainstSnapshot ; sh:class pkg:DataSnapshot ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "An assessment must pin exactly one snapshot."@en ] ;
+    sh:targetClass sec:VulnerabilityAssessment .
+
+sec:VulnerabilityAssessmentJustificationShape a sh:NodeShape ;
+    sh:sparql [ sh:message "not_affected requires a justification; other statuses must not carry one."@en ;
+            sh:select """
+                    PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
+                    SELECT $this WHERE {
+                        { $this sec:assessmentStatus sec:status-not-affected . FILTER NOT EXISTS { $this sec:assessmentJustification ?j } }
+                        UNION
+                        { $this sec:assessmentStatus ?s . FILTER(?s != sec:status-not-affected) . ?this sec:assessmentJustification ?j }
+                    }
+                """ ] ;
+    sh:targetClass sec:VulnerabilityAssessment .
 

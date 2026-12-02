@@ -461,11 +461,10 @@ pkg:PackageLinkShape a sh:NodeShape ;
 
 sec:CPEShape a sh:NodeShape ;
     sh:property [ sh:datatype xsd:string ;
-            sh:maxCount 1 ;
             sh:message "A CPE identifier must follow CPE 2.3 format: cpe:2.3:part:vendor:product:version:update:edition:language:sw_edition:target_sw:target_hw:other"@en ;
             sh:path sec:cpeId ;
             sh:pattern "^cpe:2\\.3:[aho]:[^:]+:[^:]+:[^:]+:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*$" ] ;
-    sh:targetClass pkg:PackageIdentity .
+    sh:targetClass pkg:PackageEntity .
 
 pkg:PackageRelationshipShape a sh:NodeShape ;
     sh:property [ sh:class pkg:PackageIdentity ;
