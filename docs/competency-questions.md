@@ -1534,40 +1534,31 @@ SELECT ?upstream ?projectName (COUNT(DISTINCT ?distro) AS ?distroCount) (GROUP_C
 WHERE {
   ?upstream a pkg:UpstreamProject ;
             pkg:projectName ?projectName ;
-            pkg:projectRepository ?repo .
-  ?identity pkg:upstreamRepository ?repo .
+            pkg:ecosystemPackage ?identity .
   ?package pkg:isVersionOf ?identity ;
            pkg:partOfRelease/^pkg:hasRelease ?distro .
   ?distro rdfs:label ?distroName .
 }
 GROUP BY ?upstream ?projectName
 HAVING (COUNT(DISTINCT ?distro) >= 3)
-ORDER BY DESC(?distroCount)
+ORDER BY DESC(?distroCount) ?upstream
 LIMIT 50
 ```
 
 **Expected Columns:** upstream (URI), projectName (string), distroCount (integer), distros (string)
 
-**Exercises:** UpstreamProject, projectRepository, upstreamRepository, isVersionOf, cross-distribution aggregation
+**Exercises:** UpstreamProject, ecosystemPackage, isVersionOf, cross-distribution aggregation
 
 **Notes:**
 
-- Reaches the project through the shared repository URL rather than a direct
-  edge. `pkg:hasUpstreamProject` is deprecated and emitted by no producer;
-  `projectRepository` is not declared inverse-functional (removed for
-  monorepo safety: multiple UpstreamProjects may share one repository).
-  Use PackageCorrespondence for evidence-qualified upstream correspondence.
-- `upstreamRepository` is asserted on the version-independent
-  `pkg:PackageIdentity`, which carries no `partOfRelease` — release membership
-  is version-specific. Hence the hop through `isVersionOf` to a versioned
-  package.
-- Grouping includes `?upstream`, so unrelated projects with the same display
-  name remain separate. Unifying mirrors requires an explicit identity model;
-  a shared name alone does not establish that they are the same project.
+- Each counted distribution has a release containing a package whose identity
+  the project explicitly lists through `pkg:ecosystemPackage`. Several releases
+  or package versions in one distribution contribute one observation.
+- A shared repository can host several projects. With repository URLs alone,
+  project coverage remains unknown. Missing project links can therefore reduce
+  the observed count. The result gives up to 50 qualifying project IRIs.
 
-**Status:** PASS — project-IRI grouping validated against the regression
-fixture in `tests/competency-questions/cq-xd-04.ttl` via `make test-cq`.
-The revised query has not yet been reverified against the production endpoint.
+**Status:** ANSWER-TESTED against `tests/competency-questions/cq-xd-04.ttl` via `make test-cq`.
 
 ---
 
@@ -2590,9 +2581,9 @@ ORDER BY DESC(?cvssScore)
 - `sec:affectsPackage` already targets the identity, so no join through the
   project hub is needed. The earlier form also depended on
   `pkg:hasUpstreamProject`, which is deprecated and emitted by no producer.
-- To report the upstream project instead of the identity name, join through the
-  repository: `?identity pkg:upstreamRepository ?repo . ?upstream
-  pkg:projectRepository ?repo ; pkg:projectName ?projectName .`
+- To report an attributed upstream project, use
+  `?upstream pkg:ecosystemPackage ?identity ; pkg:projectName ?projectName .`
+  A repository URL alone leaves the project undetermined.
 
 **Status:** PASS (empty result) — verified 2026-09-22. The pattern is
 satisfiable: 31 identities carry both `role-framework` and

@@ -12,9 +12,11 @@ ex:arch a pkg:Distribution ; rdfs:label "Arch Linux" ;
 # Same display name, distinct repositories and projects. Together they cover
 # three distributions, but neither project qualifies on its own.
 ex:githubWidget a pkg:UpstreamProject ; pkg:projectName "acme/widget" ;
-    pkg:projectRepository <https://github.com/acme/widget> .
+    pkg:projectRepository <https://github.com/acme/widget> ;
+    pkg:ecosystemPackage ex:fedoraWidget, ex:debianWidget .
 ex:gitlabWidget a pkg:UpstreamProject ; pkg:projectName "acme/widget" ;
-    pkg:projectRepository <https://gitlab.com/acme/widget> .
+    pkg:projectRepository <https://gitlab.com/acme/widget> ;
+    pkg:ecosystemPackage ex:archWidget .
 ex:fedoraWidget pkg:upstreamRepository <https://github.com/acme/widget> .
 ex:debianWidget pkg:upstreamRepository <https://github.com/acme/widget> .
 ex:archWidget pkg:upstreamRepository <https://gitlab.com/acme/widget> .
@@ -25,6 +27,9 @@ ex:archWidget1 pkg:isVersionOf ex:archWidget ; pkg:partOfRelease ex:rolling .
 # One real project spans three distributions. Extra versions and releases in
 # Fedora must not inflate its distribution count beyond three.
 ex:sharedProject a pkg:UpstreamProject ; pkg:projectName "acme/shared" ;
+    pkg:ecosystemPackage ex:fedoraShared, ex:debianShared, ex:archShared ;
+    pkg:projectRepository <https://github.com/acme/shared> .
+ex:unpackagedHelper a pkg:UpstreamProject ; pkg:projectName "shared/helper" ;
     pkg:projectRepository <https://github.com/acme/shared> .
 ex:fedoraShared pkg:upstreamRepository <https://github.com/acme/shared> .
 ex:debianShared pkg:upstreamRepository <https://github.com/acme/shared> .
@@ -37,6 +42,7 @@ ex:archShared1 pkg:isVersionOf ex:archShared ; pkg:partOfRelease ex:rolling .
 
 # Three versions in a single distribution must not pass the HAVING threshold.
 ex:singleProject a pkg:UpstreamProject ; pkg:projectName "acme/single" ;
+    pkg:ecosystemPackage ex:fedoraSingle ;
     pkg:projectRepository <https://github.com/acme/single> .
 ex:fedoraSingle pkg:upstreamRepository <https://github.com/acme/single> .
 ex:fedoraSingle1 pkg:isVersionOf ex:fedoraSingle ; pkg:partOfRelease ex:fedora42 .

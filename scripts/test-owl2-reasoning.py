@@ -359,7 +359,7 @@ def test_upstream_package_version_is_declared():
 
 
 def test_has_upstream_project_is_deprecated():
-    """hasUpstreamProject is derivable and must be marked deprecated."""
+    """The legacy source-package link retains its deprecation annotation."""
     g = Graph()
     g.parse("core/core.ttl", format="turtle")
 

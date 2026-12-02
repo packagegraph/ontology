@@ -520,8 +520,8 @@ dcterms:title a owl:AnnotationProperty ;
 
 :hasUpstreamProject a owl:ObjectProperty ;
     rdfs:label "has upstream project"@en ;
-    IAO:0000115 "Associates a source package with the upstream open source project that it packages for distribution. DEPRECATED: this relationship is fully derivable and is not asserted by any producer."@en ;
-    rdfs:comment "DEPRECATED - derive instead by joining on the shared repository URL: ?entity :upstreamRepository ?repo . ?project :projectRepository ?repo . An UpstreamProject is keyed by its canonical repository URL, so that join determines the project uniquely and this edge adds no information. Retained as a resolvable term; do not emit it."@en ;
+    IAO:0000115 "Legacy assertion linking a source package to the upstream project it packages."@en ;
+    rdfs:comment "Deprecated. Record a known project-to-package identity relationship with ecosystemPackage. Several projects can share a repository."@en ;
     owl:deprecated true ;
     rdfs:domain :SourcePackage ;
     rdfs:isDefinedBy : ;
@@ -741,8 +741,8 @@ dcterms:title a owl:AnnotationProperty ;
 
 :projectRepository a owl:ObjectProperty ;
     rdfs:label "project repository"@en ;
-    IAO:0000115 "Links an upstream project to its primary source code repository. Makes UpstreamProject the central hub for cross-ecosystem identity - connect all ecosystem packages to the project, then to the shared repository."@en ;
-    rdfs:comment "Links an upstream project to its VCS repository. Formerly inverse-functional; relaxed for monorepos where multiple UpstreamProjects can share one repository. Hub identity is now repository-keyed aggregation, not logical project identity — use PackageCorrespondence for version-aware claims."@en ;
+    IAO:0000115 "Links an upstream project to its primary source code repository."@en ;
+    rdfs:comment "Several upstream projects can share a repository. Use ecosystemPackage to record which package identities belong to a particular project."@en ;
     rdfs:domain :UpstreamProject ;
     rdfs:isDefinedBy : ;
     rdfs:range <https://purl.org/packagegraph/ontology/vcs#Repository> .
