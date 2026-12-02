@@ -35,9 +35,11 @@ ex:ghsaRange a sec:AffectedRange ; sec:rangeType sec:range-ecosystem ;
     sec:affectsPurl "pkg:maven/com.fasterxml.jackson.core/jackson-databind"^^xsd:anyURI ;
     sec:affectedVersionString "2.18.8" .
 
-ex:jar a pkg:Package ; pkg:isVersionOf ex:identity ; pkg:hasVersion [ pkg:versionString "2.13.3" ] .
+ex:jar a pkg:Package ; pkg:isVersionOf ex:identity ; pkg:hasVersion [ pkg:versionString "2.13.3" ] ;
+    pkg:purl "pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.13.3"^^xsd:anyURI .
 ex:exception a pkg:Package ; pkg:isVersionOf ex:identity ; pkg:hasVersion [ pkg:versionString "2.13.4.1" ] .
-ex:updated a pkg:Package ; pkg:isVersionOf ex:identity ; pkg:hasVersion [ pkg:versionString "2.13.4.2" ] .
+ex:updated a pkg:Package ; pkg:isVersionOf ex:identity ; pkg:hasVersion [ pkg:versionString "2.13.4.2" ] ;
+    pkg:purl "pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.13.4.2"^^xsd:anyURI .
 ex:unexamined a pkg:Package ; pkg:isVersionOf ex:identity ; pkg:hasVersion [ pkg:versionString "2.13.4" ] .
 ex:match a sec:RangeMatch ; sec:matchedPackage ex:jar ; sec:matchedRange ex:branch13 ;
     sec:measurementMethod "Maven ComparableVersion" ; sec:measurementSnapshot ex:snapshot ;
@@ -77,7 +79,8 @@ ex:otherFlaw a sec:Vulnerability ; rdfs:label "separate issue" .
 ex:rootA a mvn:MavenArtifact ; mvn:groupId "test" ; mvn:artifactId "root-a" ; pkg:hasVersion [ pkg:versionString "1" ] .
 ex:rootB a mvn:MavenArtifact ; mvn:groupId "test" ; mvn:artifactId "root-b" ; pkg:hasVersion [ pkg:versionString "1" ] .
 ex:testRoot a mvn:MavenArtifact ; mvn:groupId "test" ; mvn:artifactId "test-only" ; pkg:hasVersion [ pkg:versionString "1" ] .
-ex:starter a pkg:Package ; pkg:hasVersion [ pkg:versionString "2.7.3" ] .
+ex:starter a pkg:Package ; pkg:hasVersion [ pkg:versionString "2.7.3" ] ;
+    pkg:purl "pkg:maven/org.springframework.boot/spring-boot-starter-json@2.7.3"^^xsd:anyURI .
 ex:runA a pkg:DependencyResolution, pkg:ScopedDependencyResolution ; pkg:resolvedForRoot ex:rootA ;
     pkg:resolutionScope mvn:RuntimeClasspath ; pkg:resolutionComplete true ; prov:wasDerivedFrom ex:capturedA ;
     pkg:resolvedAgainstSnapshot ex:snapshot ; pkg:resolvedByMethod "Maven 3" ; pkg:hasResolvedEdge

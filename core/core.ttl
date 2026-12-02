@@ -1796,7 +1796,7 @@ xsd:date a rdfs:Datatype .
 
 :ScopedDependencyResolution a owl:Class ;
     rdfs:label "scope-qualified dependency resolution"@en ;
-    IAO:0000115 "A named resolution for a named root with one effective scope on every selected edge. Each selected edge belongs exclusively to this run and must be reachable from its root. Maven runtime classpath queries select compile and runtime within this single resolution. The string 'unknown' records an unavailable scope. Historical resolutions with missing scope may use the base class."@en ;
+    IAO:0000115 "A named resolution for a named root with one effective scope on every selected edge. Each selected edge belongs exclusively to this run and must be reachable from its root. Maven runtime classpath queries require the project runtime classpath as the run's declared scope and select its compile and runtime edges. The string 'unknown' records an unavailable scope. Historical resolutions with missing scope may use the base class."@en ;
     rdfs:isDefinedBy : ;
     rdfs:subClassOf :DependencyResolution .
 

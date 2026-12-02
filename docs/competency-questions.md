@@ -2401,16 +2401,15 @@ WHERE {
   ?match a sec:RangeMatch ; sec:matchedRange ?range ; sec:matchedPackage ?package .
   ?resolution pkg:resolvedForRoot ?root ;
               pkg:resolvedByMethod ?resolver ; pkg:resolvedAgainstSnapshot ?resolutionSnapshot ;
-              pkg:hasResolvedEdge ?edge .
+              pkg:resolutionScope maven:RuntimeClasspath ; pkg:hasResolvedEdge ?edge .
   ?root a maven:MavenArtifact .
-  FILTER(EXISTS { ?resolution a pkg:ScopedDependencyResolution } || EXISTS { ?resolution pkg:resolutionScope ?declaredScope })
   FILTER NOT EXISTS { ?resolution pkg:resolutionScope ?otherScope . FILTER(?otherScope != maven:RuntimeClasspath) }
   ?edge pkg:resolvedTo ?package ; pkg:effectiveScope ?scope .
   VALUES ?scope { "compile" "runtime" }
 }
 ```
 
-Each row has a membership witness in one root's recorded resolution. A common intermediate artifact cannot introduce another root's edges. To verify a supplied inventory, validate its shapes and run `python -m packagegraph.resolutions inventory.ttl`. The latter checks that every selected edge is reachable from its own root, including graphs with cycles. Test, provided and unknown scopes cannot answer this classpath question. The returned root is a candidate for investigation. CQ-MVN-11 records what a complete or partial runtime run establishes for an exact dependency. Deployment and final-file status require separate observations.
+Each row has a membership witness in one root's declared project runtime classpath, including partial captures. A plugin can have a runtime dependency of its own, so the run must identify the classpath as well as the effective scope of the edge. A common intermediate artifact cannot introduce another root's edges. To verify a supplied inventory, validate its shapes and run `python -m packagegraph.resolutions inventory.ttl`. The latter checks that every selected edge is reachable from its own root, including graphs with cycles. Test, provided and unknown scopes cannot answer this classpath question. The returned root is a candidate for investigation. CQ-MVN-11 records what a complete or partial runtime run establishes for an exact dependency. Deployment and final-file status require separate observations.
 
 **Status:** ANSWER-TESTED
 
@@ -2465,33 +2464,112 @@ The unit is the vulnerability resource. Eligible sources are package-scoped rang
 PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
 PREFIX mvn: <https://purl.org/packagegraph/ontology/maven#>
 PREFIX prov: <http://www.w3.org/ns/prov#>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
 
-SELECT DISTINCT ?root ?snapshot ?candidate ?resolution ?resolver ?complete ?source ?finding
+SELECT ?root ?snapshot ?candidate ?resolution ?resolver ?complete ?source
+       (IF(MAX(?selected) = 1, "selected",
+           IF(COALESCE(?complete, false) && BOUND(?source) && MAX(?unresolved) = 0,
+              "absent", "unknown")) AS ?finding)
 WHERE {
-  { SELECT ?root ?snapshot ?candidate WHERE {
-      VALUES (?population ?snapshot ?candidate) {
-        (<https://purl.org/packagegraph/ontology/examples#root-population>
-         <https://purl.org/packagegraph/ontology/examples#impact-snapshot>
-         <https://purl.org/packagegraph/ontology/examples#databind-2.13.3>)
+  {
+    SELECT ?root ?snapshot ?candidate ?resolution ?resolver ?complete ?source ?edge ?endpoint ?scope
+           (COUNT(DISTINCT ?requestedKey) AS ?requestedCount)
+           (COUNT(DISTINCT ?observedKey) AS ?observedCount) (COUNT(DISTINCT ?key) AS ?identifiers)
+           (COUNT(DISTINCT ?mavenRelease) AS ?releases) (COUNT(DISTINCT ?variant) AS ?variants)
+           (COUNT(DISTINCT ?physicalVariant) AS ?physicalVariants) (MAX(IF(?conflict, 1, 0)) AS ?conflicts)
+    WHERE {
+      { SELECT ?root ?snapshot ?candidate WHERE {
+        VALUES (?population ?snapshot ?candidate) {
+          (<https://purl.org/packagegraph/ontology/examples#root-population>
+           <https://purl.org/packagegraph/ontology/examples#impact-snapshot>
+           <https://purl.org/packagegraph/ontology/examples#databind-2.13.3>)
+        }
+        ?population prov:hadMember ?root . ?root a mvn:MavenArtifact .
+      } }
+      OPTIONAL {
+        ?resolution pkg:resolvedForRoot ?root ; pkg:resolutionScope mvn:RuntimeClasspath ;
+                    pkg:resolvedAgainstSnapshot ?snapshot ; pkg:resolvedByMethod ?resolver .
+        OPTIONAL { ?resolution pkg:resolutionComplete ?complete }
+        OPTIONAL { ?resolution prov:wasDerivedFrom ?source . FILTER(isIRI(?source) && ?source != ?resolution) }
+        OPTIONAL {
+          ?resolution pkg:hasResolvedEdge ?edge .
+          OPTIONAL { ?edge pkg:resolvedTo ?endpoint }
+          OPTIONAL { ?edge pkg:effectiveScope ?scope }
+        }
       }
-      ?population prov:hadMember ?root . ?root a mvn:MavenArtifact .
-  } }
-  OPTIONAL {
-    ?resolution pkg:resolvedForRoot ?root ;
-                pkg:resolutionScope mvn:RuntimeClasspath ; pkg:resolvedAgainstSnapshot ?snapshot ;
-                pkg:resolvedByMethod ?resolver .
-    OPTIONAL { ?resolution pkg:resolutionComplete ?complete }
-    OPTIONAL { ?resolution prov:wasDerivedFrom ?source . FILTER(isIRI(?source)) }
+
+      # Compute a comparable Maven identifier for each side of this edge.
+      VALUES ?side { "requested" "observed" }
+      BIND(IF(?side = "requested" || !BOUND(?endpoint), ?candidate, ?endpoint) AS ?artifact)
+      ?artifact (owl:sameAs|^owl:sameAs)* ?description .
+      OPTIONAL { ?description pkg:purl ?purl }
+      OPTIONAL {
+        ?description mvn:groupId ?group ; mvn:artifactId ?name ; pkg:hasVersion/pkg:versionString ?version ;
+                  mvn:packaging ?type ; mvn:classifier ?classifier .
+        BIND(CONCAT("pkg:maven/", ENCODE_FOR_URI(?group), "/", ENCODE_FOR_URI(?name),
+                    "@", ENCODE_FOR_URI(?version),
+                    IF(?classifier = "", "", CONCAT("?classifier=", ENCODE_FOR_URI(?classifier))),
+                    IF(?type = "jar", "", CONCAT(IF(?classifier = "", "?", "&"), "type=", ENCODE_FOR_URI(?type))))
+             AS ?native)
+      }
+      OPTIONAL {
+        ?description pkg:isVersionOf/pkg:purl ?identityPurl ; pkg:hasVersion/pkg:versionString ?v .
+        FILTER(REGEX(STR(?identityPurl), "^pkg:maven/[^@?#]+/[^/@?#]+([?][^#]+)?(#.+)?$"))
+        BIND(REPLACE(STR(?identityPurl), "^([^?#]+)(.*)$",
+                     CONCAT("$1@", REPLACE(REPLACE(ENCODE_FOR_URI(?v), "%2F", "/"), "%3A", ":"), "$2")) AS ?release)
+      }
+      BIND(COALESCE(STR(?purl), ?release, REPLACE(REPLACE(?native, "%2F", "/"), "%3A", ":")) AS ?identifier)
+      BIND(STRBEFORE(CONCAT(?identifier, "#"), "#") AS ?coordinate)
+      BIND(REPLACE(?coordinate, "[?].*$", "") AS ?gav)
+      BIND(IF(REGEX(?coordinate, "[?&]classifier="),
+              REPLACE(?coordinate, "^.*[?&]classifier=([^&]+).*$", "$1"), "") AS ?artifactClassifier)
+      BIND(IF(REGEX(?coordinate, "[?&]type="),
+              REPLACE(?coordinate, "^.*[?&]type=([^&]+).*$", "$1"), "jar") AS ?artifactType)
+      # Compare each available native field with the proposed identifier, including fields on aliases.
+      BIND(EXISTS {
+        ?artifact (owl:sameAs|^owl:sameAs)* ?record .
+        { ?record ?field ?raw . VALUES ?field { mvn:groupId mvn:artifactId mvn:classifier mvn:packaging } }
+        UNION { ?record pkg:hasVersion/pkg:versionString ?raw . BIND(pkg:versionString AS ?field) }
+        BIND(REPLACE(REPLACE(ENCODE_FOR_URI(?raw), "%2F", "/"), "%3A", ":") AS ?stated)
+        FILTER((?field = mvn:groupId && ?stated != REPLACE(STRBEFORE(?gav, "@"), "^pkg:maven/(.+)/[^/]+$", "$1")) ||
+               (?field = mvn:artifactId && ?stated != REPLACE(STRBEFORE(?gav, "@"), "^.*/", "")) ||
+               (?field = pkg:versionString && ?stated != STRAFTER(?gav, "@")) ||
+               (?field = mvn:classifier && ?stated != ?artifactClassifier) || (?field = mvn:packaging && ?stated != ?artifactType))
+      } AS ?conflict)
+      # Compare full PURLs for presence. Compare Maven coordinates for a proven difference.
+      BIND(IF(REGEX(?identifier, "^pkg:maven/[^@?#]+/[^/@?#]+@[^@?#]+([?][^#]+)?(#.+)?$"),
+              REPLACE(?identifier, "[?&]type=jar(#|$)", "$1"), ?unbound) AS ?key)
+      BIND(IF(BOUND(?key), ?gav, ?unbound) AS ?mavenRelease)
+      BIND(CONCAT(?mavenRelease, "|", ?artifactClassifier, "|", ?artifactType) AS ?variant)
+      # These standard Maven types use their type name as the file extension and supply no classifier.
+      # Other type handlers can select the same JAR under different type names.
+      BIND(IF(?artifactType IN ("jar", "war", "ear", "rar", "pom"), ?variant, ?unbound) AS ?physicalVariant)
+      BIND(IF(?side = "requested", ?key, ?unbound) AS ?requestedKey)
+      BIND(IF(?side = "observed", ?key, ?unbound) AS ?observedKey)
+    }
+    GROUP BY ?root ?snapshot ?candidate ?resolution ?resolver ?complete ?source ?edge ?endpoint ?scope
   }
-  BIND(IF(BOUND(?resolution) && EXISTS {
-      ?resolution pkg:hasResolvedEdge ?edge .
-      ?edge pkg:resolvedTo ?candidate ; pkg:effectiveScope ?scope .
-      FILTER(?scope IN ("compile", "runtime"))
-    }, "selected", IF(COALESCE(?complete, false) && BOUND(?source), "absent", "unknown")) AS ?finding)
+  BIND(COALESCE(?scope IN ("compile", "runtime"), false) AS ?runtime)
+  BIND(BOUND(?endpoint) && EXISTS { ?candidate (owl:sameAs|^owl:sameAs)* ?endpoint } AS ?same)
+  BIND(?runtime && BOUND(?endpoint) && ?conflicts = 0 && ?requestedCount = 1 && ?observedCount = 1 AS ?comparable)
+  BIND(IF(?same && ?conflicts = 0 && ?variants <= 1, NOT EXISTS {
+    { ?candidate (owl:sameAs|^owl:sameAs)*/mvn:groupId ?a, ?b }
+    UNION { ?candidate (owl:sameAs|^owl:sameAs)*/mvn:artifactId ?a, ?b }
+    UNION { ?candidate (owl:sameAs|^owl:sameAs)*/mvn:packaging ?a, ?b }
+    UNION { ?candidate (owl:sameAs|^owl:sameAs)*/mvn:classifier ?a, ?b }
+    UNION { ?candidate (owl:sameAs|^owl:sameAs)*/pkg:hasVersion/pkg:versionString ?a, ?b }
+    FILTER(?a != ?b)
+  }, false) AS ?consistentAlias)
+  BIND(IF((?runtime && ?consistentAlias) || (?comparable && ?identifiers = 1 && !?same), 1, 0) AS ?selected)
+  BIND(?comparable && !?same && (?releases = 2 || ?physicalVariants = 2) AS ?different)
+  BIND(IF(BOUND(?edge) && ?selected = 0 && !?different, 1, 0) AS ?unresolved)
 }
+GROUP BY ?root ?snapshot ?candidate ?resolution ?resolver ?complete ?source
 ```
 
-The population contains named root builds. Bind the exact dependency resource and the resolver snapshot. A selected edge in a partial runtime run is a positive witness. Absence requires a validated run whose producer reports complete coverage of that classpath and identifies the captured output. A root missing a matching run remains unknown. Preserve separate rows when resolver runs disagree. This question measures selection of the specified artifact. Drawing a negative conclusion for an entire advisory also requires classification of all relevant selected artifacts.
+Bind the requested concrete dependency, root population and resolver snapshot. A matching compile or runtime edge proves selection even in a partial capture. The query recognizes the same RDF resource, explicit `owl:sameAs` links, and matching versioned Maven artifact identifiers. A concrete versioned PURL or a canonical Maven identity PURL together with the selected version identifies the release. Both retain qualifiers. A full native coordinate supplies group ID, artifact ID, version, packaging and classifier, with an empty classifier denoting the primary artifact. Check supplied PURLs with `python -m packagegraph.purls inventory.ttl`.
+
+Absence requires a validated, complete project runtime capture with source evidence. Every selected endpoint must be distinguishable from the requested artifact, or the capture must be empty. Conflicting coordinates, including those on explicitly linked aliases, leave the result unknown. A version alone or a difference only in repository metadata is also inconclusive. Some Maven type names select the same file extension and classifier. For example, both `maven-plugin` and `jar` can select the primary JAR. Each resolver run keeps its own finding. A negative finding for an entire advisory additionally requires classification of all relevant selected artifacts.
 
 **Status:** ANSWER-TESTED
 

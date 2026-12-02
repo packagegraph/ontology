@@ -491,7 +491,9 @@ def main(classpath, strict, output):
         data.query(
             """
         SELECT ?root ?target WHERE {
-            ?run a pkg:ScopedDependencyResolution ; pkg:resolvedForRoot ?root ; pkg:hasResolvedEdge ?edge .
+            ex:rootPopulation prov:hadMember ?root .
+            ?run pkg:resolutionScope maven:RuntimeClasspath ; pkg:resolvedForRoot ?root ;
+                 pkg:resolvedAgainstSnapshot ex:snapshot ; pkg:hasResolvedEdge ?edge .
             ?edge pkg:resolvedTo ?target ; pkg:effectiveScope ?scope . VALUES ?scope { "compile" "runtime" }
             ?target pkg:isVersionOf ex:databind . }""",
             initNs=GS,

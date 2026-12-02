@@ -3,10 +3,12 @@
 import unittest
 from pathlib import Path
 
+from packageurl import PackageURL
 from pyshacl import validate
 from rdflib import OWL, RDF, RDFS, BNode, Graph, Literal, Namespace
-from rdflib.namespace import PROV
+from rdflib.namespace import PROV, XSD
 
+from packagegraph.purls import validate_graph as validate_purls
 from packagegraph.resolutions import connectivity_errors
 from scripts.test_competency_questions import documented_query
 
@@ -118,7 +120,7 @@ class ImpactQuestions(unittest.TestCase):
             ],
         )
 
-    def test_evidence_graph_conforms_across_modules(self):
+    def assert_evidence_conforms(self):
         schema = Graph().parse(ROOT / "core/skos-schemes.ttl")
         shapes = Graph()
         for module in (
@@ -135,6 +137,9 @@ class ImpactQuestions(unittest.TestCase):
         )
         self.assertTrue(conforms, report)
         self.assertEqual(connectivity_errors(self.graph), [])
+
+    def test_evidence_graph_conforms_across_modules(self):
+        self.assert_evidence_conforms()
 
     def test_canonical_intervals_keep_branches_and_inclusivity(self):
         expected = {
@@ -342,48 +347,278 @@ class ImpactQuestions(unittest.TestCase):
             {(EX.rootA, EX.runA, EX.jar)},
         )
 
+    def test_a_compile_or_runtime_edge_needs_a_project_runtime_scope(self):
+        self.graph.remove((EX.runA, PKG.resolutionComplete, None))
+        for scope, expected in (
+            (None, set()),
+            (EX.pluginRuntimeClasspath, set()),
+            (MVN.RuntimeClasspath, {(EX.rootA, EX.runA, EX.jar)}),
+        ):
+            with self.subTest(scope=scope):
+                self.graph.remove((EX.runA, PKG.resolutionScope, None))
+                if scope:
+                    self.graph.add((EX.runA, PKG.resolutionScope, scope))
+                    self.graph.set((EX.runA, PKG.resolutionComplete, Literal(False)))
+                self.assertEqual(
+                    answers(self.graph, "CQ-MVN-09", "root", "resolution", "package"),
+                    expected,
+                )
+
+    def runtime_findings(self, candidate=EX.jar):
+        examples = "https://purl.org/packagegraph/ontology/examples#"
+        return answers(
+            self.graph,
+            "CQ-MVN-11",
+            "root",
+            "finding",
+            parameters={
+                examples + "root-population": str(EX.study),
+                examples + "impact-snapshot": str(EX.snapshot),
+                examples + "databind-2.13.3": str(candidate),
+            },
+        )
+
     def test_runtime_absence_requires_a_complete_run_for_the_requested_population(self):
-        params = {
-            "https://purl.org/packagegraph/ontology/examples#root-population": str(
-                EX.study
-            ),
-            "https://purl.org/packagegraph/ontology/examples#impact-snapshot": str(
-                EX.snapshot
-            ),
-            "https://purl.org/packagegraph/ontology/examples#databind-2.13.3": str(
-                EX.jar
-            ),
-        }
         for root in (EX.rootA, EX.rootB, EX.testRoot, EX.noRun):
             self.graph.add((EX.study, PROV.hadMember, root))
         self.graph.add((EX.noRun, RDF.type, MVN.MavenArtifact))
-
-        def findings():
-            return answers(
-                self.graph, "CQ-MVN-11", "root", "finding", parameters=params
-            )
-
         expected = {
             (EX.rootA, Literal("selected")),
             (EX.rootB, Literal("absent")),
             (EX.testRoot, Literal("unknown")),
             (EX.noRun, Literal("unknown")),
         }
-        self.assertEqual(findings(), expected)
+        self.assertEqual(self.runtime_findings(), expected)
         self.graph.remove((EX.runA, RDF.type, PKG.ScopedDependencyResolution))
-        self.assertEqual(findings(), expected)
+        self.assertEqual(self.runtime_findings(), expected)
         self.assertIn(
             (EX.rootA, EX.runA), answers(self.graph, "CQ-MVN-09", "root", "resolution")
         )
         self.graph.set((EX.runB, PKG.resolutionComplete, Literal(False)))
-        self.assertIn((EX.rootB, Literal("unknown")), findings())
+        self.assertIn((EX.rootB, Literal("unknown")), self.runtime_findings())
         self.graph.remove((EX.runA, PKG.resolutionComplete, None))
-        self.assertIn((EX.rootA, Literal("selected")), findings())
+        self.assertIn((EX.rootA, Literal("selected")), self.runtime_findings())
         self.graph.set((EX.runA, PKG.resolvedAgainstSnapshot, EX.otherSnapshot))
-        self.assertIn((EX.rootA, Literal("unknown")), findings())
+        self.assertIn((EX.rootA, Literal("unknown")), self.runtime_findings())
         self.graph.set((EX.runB, PKG.resolutionScope, EX.buildClasspath))
         self.graph.set((EX.runB, PKG.resolutionComplete, Literal(True)))
-        self.assertIn((EX.rootB, Literal("unknown")), findings())
+        self.assertIn((EX.rootB, Literal("unknown")), self.runtime_findings())
+
+    def observe_runtime_endpoint(self):
+        self.graph.add((EX.study, PROV.hadMember, EX.rootB))
+        edge = self.graph.value(predicate=PKG.resolvedTo, object=EX.updated)
+        self.graph.set((edge, PKG.resolvedTo, EX.observed))
+        self.graph.add((EX.observed, RDF.type, PKG.Package))
+        self.graph.add(
+            (EX.observed, PKG.hasVersion, self.graph.value(EX.jar, PKG.hasVersion))
+        )
+        return edge
+
+    def test_an_equivalent_endpoint_is_selected_only_in_its_own_runtime_run(self):
+        self.graph.add((EX.study, PROV.hadMember, EX.rootA))
+        edge = self.observe_runtime_endpoint()
+        self.graph.remove((EX.jar, PKG.purl, None))
+        self.graph.remove((EX.identity, PKG.purl, None))
+        self.graph.add((EX.observed, PKG.isVersionOf, EX.identity))
+        self.graph.add((EX.observed, OWL.sameAs, EX.alias))
+        self.graph.add((EX.jar, OWL.sameAs, EX.alias))
+        self.assertEqual(
+            self.runtime_findings(),
+            {(EX.rootA, Literal("selected")), (EX.rootB, Literal("selected"))},
+        )
+        self.graph.set((EX.runB, PKG.resolutionComplete, Literal(False)))
+        self.graph.set((edge, PKG.effectiveScope, Literal("unknown")))
+        self.assertEqual(
+            self.runtime_findings(),
+            {(EX.rootA, Literal("selected")), (EX.rootB, Literal("unknown"))},
+        )
+        self.graph.set((edge, PKG.effectiveScope, Literal("compile")))
+        self.graph.set((EX.runB, PKG.resolvedAgainstSnapshot, EX.olderSnapshot))
+        self.assertEqual(
+            self.runtime_findings(),
+            {(EX.rootA, Literal("selected")), (EX.rootB, Literal("unknown"))},
+        )
+
+    def test_explicit_artifact_aliases_with_conflicting_coordinates_are_unknown(self):
+        self.observe_runtime_endpoint()
+        self.graph.add((EX.observed, OWL.sameAs, EX.jar))
+        self.graph.add((EX.observed, MVN.groupId, Literal("org.example")))
+        self.graph.add((EX.observed, MVN.artifactId, Literal("unrelated")))
+        self.graph.add(
+            (
+                EX.observed,
+                PKG.purl,
+                Literal("pkg:maven/org.example/unrelated@2.13.3", datatype=XSD.anyURI),
+            )
+        )
+        self.assertEqual(self.runtime_findings(), {(EX.rootB, Literal("unknown"))})
+        # Even without full identifiers, the two declared groups disagree.
+        self.graph.remove((EX.jar, PKG.purl, None))
+        self.graph.remove((EX.identity, PKG.purl, None))
+        self.graph.remove((EX.observed, PKG.purl, None))
+        self.graph.add((EX.jar, MVN.groupId, Literal("com.fasterxml.jackson.core")))
+        self.graph.add((EX.jar, MVN.artifactId, Literal("jackson-databind")))
+        self.assertEqual(self.runtime_findings(), {(EX.rootB, Literal("unknown"))})
+
+    def test_runtime_absence_requires_identifiable_endpoints_and_capture_evidence(self):
+        self.observe_runtime_endpoint()
+        # The version literal alone identifies neither a Maven artifact nor a variant.
+        self.assertEqual(self.runtime_findings(), {(EX.rootB, Literal("unknown"))})
+        self.graph.remove((EX.runB, PKG.hasResolvedEdge, None))
+        self.assertEqual(self.runtime_findings(), {(EX.rootB, Literal("absent"))})
+        self.graph.remove((EX.runB, PROV.wasDerivedFrom, None))
+        self.assertEqual(self.runtime_findings(), {(EX.rootB, Literal("unknown"))})
+
+    def test_runtime_selection_uses_versioned_maven_purls_and_preserves_variants(self):
+        self.observe_runtime_endpoint()
+        purl = "pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.13.3"
+        for identifier, expected in (
+            (purl, "selected"),
+            (purl + "?type=jar", "selected"),
+            (purl + "?classifier=tests&type=jar", "absent"),
+            (purl + "?type=war", "absent"),
+            (purl + "?type=maven-plugin", "unknown"),
+            (purl.replace("com.fasterxml.jackson.core", "other.group"), "absent"),
+        ):
+            with self.subTest(identifier=identifier):
+                self.graph.set(
+                    (EX.observed, PKG.purl, Literal(identifier, datatype=XSD.anyURI))
+                )
+                self.assertEqual(
+                    self.runtime_findings(), {(EX.rootB, Literal(expected))}
+                )
+
+    def test_runtime_selection_uses_complete_native_coordinates(self):
+        self.observe_runtime_endpoint()
+        self.graph.add(
+            (EX.observed, MVN.groupId, Literal("com.fasterxml.jackson.core"))
+        )
+        self.graph.add((EX.observed, MVN.artifactId, Literal("jackson-databind")))
+        self.graph.add((EX.observed, MVN.packaging, Literal("jar")))
+        for classifier, expected in (
+            ("", "selected"),
+            ("javadoc", "absent"),
+            (None, "unknown"),
+        ):
+            with self.subTest(classifier=classifier):
+                self.graph.remove((EX.observed, MVN.classifier, None))
+                if classifier is not None:
+                    self.graph.add((EX.observed, MVN.classifier, Literal(classifier)))
+                self.assertEqual(
+                    self.runtime_findings(), {(EX.rootB, Literal(expected))}
+                )
+
+        self.graph.set((EX.observed, MVN.classifier, Literal("")))
+        self.graph.set((EX.observed, MVN.packaging, Literal("maven-plugin")))
+        self.assertEqual(self.runtime_findings(), {(EX.rootB, Literal("unknown"))})
+
+    def test_conflicting_native_fields_on_an_independent_endpoint_leave_selection_unknown(
+        self,
+    ):
+        self.observe_runtime_endpoint()
+        self.graph.add((EX.observed, PKG.purl, self.graph.value(EX.jar, PKG.purl)))
+        self.graph.add((EX.observed, MVN.groupId, Literal("org.example")))
+        self.graph.add((EX.observed, MVN.artifactId, Literal("unrelated")))
+        self.assert_evidence_conforms()
+        self.assertEqual(validate_purls(self.graph), [])
+        self.assertEqual(self.runtime_findings(), {(EX.rootB, Literal("unknown"))})
+        self.assertEqual(
+            self.runtime_findings(EX.updated), {(EX.rootB, Literal("unknown"))}
+        )
+        self.graph.remove((EX.observed, MVN.groupId, None))
+        self.graph.remove((EX.observed, MVN.artifactId, None))
+        self.graph.set(
+            (EX.observed, PKG.hasVersion, self.graph.value(EX.updated, PKG.hasVersion))
+        )
+        self.assertEqual(self.runtime_findings(), {(EX.rootB, Literal("unknown"))})
+
+    def test_native_and_identity_versions_use_canonical_maven_purl_encoding(self):
+        self.observe_runtime_endpoint()
+        version = "1/2:3+4"
+        purl = PackageURL("maven", "org.example", "sample", version).to_string()
+        self.graph.add((EX.requested, PKG.purl, Literal(purl, datatype=XSD.anyURI)))
+        self.graph.set((EX.observed, PKG.hasVersion, EX.slashVersion))
+        self.graph.add((EX.slashVersion, PKG.versionString, Literal(version)))
+        self.graph.add((EX.observed, MVN.groupId, Literal("org.example")))
+        self.graph.add((EX.observed, MVN.artifactId, Literal("sample")))
+        self.graph.add((EX.observed, MVN.packaging, Literal("jar")))
+        self.graph.add((EX.observed, MVN.classifier, Literal("")))
+        self.assertEqual(validate_purls(self.graph), [])
+        self.assertEqual(
+            self.runtime_findings(EX.requested), {(EX.rootB, Literal("selected"))}
+        )
+        for predicate in (MVN.groupId, MVN.artifactId, MVN.packaging, MVN.classifier):
+            self.graph.remove((EX.observed, predicate, None))
+        self.graph.add((EX.observed, PKG.isVersionOf, EX.sample))
+        self.graph.add(
+            (
+                EX.sample,
+                PKG.purl,
+                Literal("pkg:maven/org.example/sample", datatype=XSD.anyURI),
+            )
+        )
+        self.assertEqual(
+            self.runtime_findings(EX.requested), {(EX.rootB, Literal("selected"))}
+        )
+
+    def test_repository_qualifiers_alone_do_not_rule_out_the_same_maven_artifact(self):
+        self.observe_runtime_endpoint()
+        purl = PackageURL(
+            "maven",
+            "com.fasterxml.jackson.core",
+            "jackson-databind",
+            "2.13.3",
+            qualifiers={"repository_url": "https://mirror.example/maven"},
+        ).to_string()
+        self.graph.add((EX.observed, PKG.purl, Literal(purl, datatype=XSD.anyURI)))
+        self.assertEqual(self.runtime_findings(), {(EX.rootB, Literal("unknown"))})
+
+    def test_runtime_release_can_be_identified_by_canonical_identity_and_version(self):
+        self.observe_runtime_endpoint()
+        self.graph.add((EX.observed, PKG.isVersionOf, EX.identity))
+        self.assertEqual(self.runtime_findings(), {(EX.rootB, Literal("selected"))})
+        self.graph.set((EX.observed, PKG.isVersionOf, EX.sources))
+        self.graph.add(
+            (
+                EX.sources,
+                PKG.purl,
+                Literal(
+                    "pkg:maven/com.fasterxml.jackson.core/jackson-databind?classifier=sources",
+                    datatype=XSD.anyURI,
+                ),
+            )
+        )
+        self.assertEqual(self.runtime_findings(), {(EX.rootB, Literal("absent"))})
+        self.graph.set((EX.observed, PKG.isVersionOf, EX.identity))
+        self.graph.add((EX.observed, MVN.classifier, Literal("sources")))
+        self.assertEqual(self.runtime_findings(), {(EX.rootB, Literal("unknown"))})
+
+    def test_runtime_identifier_evidence_can_belong_to_an_endpoint_alias(self):
+        self.observe_runtime_endpoint()
+        self.graph.add((EX.metadata, OWL.sameAs, EX.observed))
+        self.graph.add((EX.metadata, PKG.purl, self.graph.value(EX.jar, PKG.purl)))
+        self.assertEqual(self.runtime_findings(), {(EX.rootB, Literal("selected"))})
+
+    def test_runtime_ambiguous_native_variants_cannot_prove_absence(self):
+        edge = self.observe_runtime_endpoint()
+        self.graph.remove((EX.runB, PKG.hasResolvedEdge, None))
+        self.graph.add((EX.runB, PKG.hasResolvedEdge, edge))
+        self.graph.set((edge, PKG.resolvedFrom, EX.rootB))
+        self.graph.add(
+            (EX.unidentified, PKG.hasVersion, self.graph.value(EX.jar, PKG.hasVersion))
+        )
+        for predicate, value in (
+            (MVN.groupId, Literal("com.fasterxml.jackson.core")),
+            (MVN.artifactId, Literal("jackson-databind")),
+            (MVN.packaging, Literal("jar")),
+            (MVN.classifier, Literal("sources")),
+            (MVN.classifier, Literal("javadoc")),
+        ):
+            self.graph.add((EX.observed, predicate, value))
+        self.assertEqual(
+            self.runtime_findings(candidate=EX.unidentified),
+            {(EX.rootB, Literal("unknown"))},
+        )
 
     def test_attributed_dispositions_stay_with_the_exact_product(self):
         self.assertEqual(
