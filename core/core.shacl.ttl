@@ -153,8 +153,7 @@ pkg:DependencyShape a sh:NodeShape ;
             sh:nodeKind sh:IRI ;
             sh:path pkg:dependencyType ],
         [ sh:class pkg:VersionConstraint ;
-            sh:maxCount 1 ;
-            sh:message "A dependency can have at most one version constraint."@en ;
+            sh:message "A dependency can have zero or more version constraints (compound: one per clause)."@en ;
             sh:path pkg:hasVersionConstraint ],
         [ sh:class pkg:Architecture ;
             sh:message "A dependency can specify architecture applicability (architecture-conditional dependencies)."@en ;
@@ -441,6 +440,12 @@ pkg:VersionConstraintShape a sh:NodeShape ;
             sh:message "A version constraint must have exactly one version value."@en ;
             sh:minCount 1 ;
             sh:path pkg:versionConstraintValue ] ;
+    sh:targetClass pkg:VersionConstraint .
+
+pkg:CompoundConstraintShape a sh:NodeShape ;
+    sh:property [ sh:datatype xsd:string ; sh:maxCount 1 ; sh:message "constraintExpression at most one."@en ; sh:path pkg:constraintExpression ],
+        [ sh:datatype xsd:string ; sh:in ("and" "or") ; sh:maxCount 1 ; sh:message "constraintCombinator must be 'and' or 'or'."@en ; sh:path pkg:constraintCombinator ],
+        [ sh:class pkg:VersionConstraint ; sh:message "additionalConstraint must be a VersionConstraint."@en ; sh:path pkg:additionalConstraint ] ;
     sh:targetClass pkg:VersionConstraint .
 
 pkg:VersionShape a sh:NodeShape ;
