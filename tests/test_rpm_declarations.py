@@ -9,6 +9,8 @@ from pyshacl import validate
 from rdflib import Graph, Literal, Namespace, RDF, RDFS, URIRef
 from rdflib.namespace import OWL, PROV, SH, XSD
 
+from scripts.validate_rpm_source import load_source_shapes
+
 ROOT = Path(__file__).resolve().parents[1]
 PKG = Namespace("https://purl.org/packagegraph/ontology/core#")
 RPM = Namespace("https://purl.org/packagegraph/ontology/rpm#")
@@ -28,10 +30,11 @@ class DeclarationTests(unittest.TestCase):
         cls.ontology = Graph().parse(ROOT / "core/core.ttl")
         cls.ontology.parse(ROOT / "ecosystems/rpm/rpm.ttl")
         cls.shapes = Graph().parse(ROOT / "ecosystems/rpm/rpm.shacl.ttl")
+        cls.source_shapes = load_source_shapes()
 
     def check(self, graph, expected, focus=None, inference="none"):
         conforms, report, detail = validate(
-            graph, shacl_graph=self.shapes, ont_graph=self.ontology,
+            graph, shacl_graph=self.source_shapes, ont_graph=self.ontology,
             inference=inference, allow_warnings=False, allow_infos=False)
         self.assertEqual(conforms, expected, detail)
         if not expected:
@@ -215,6 +218,30 @@ class DeclarationTests(unittest.TestCase):
             graph = fixture()
             graph.add((EX.package, predicate, EX.phantom))
             self.check(graph, False, EX.package)
+
+    def test_independent_manifest_can_describe_the_same_rpm(self):
+        primary = fixture()
+        manifest = Graph().parse(ROOT / "tests/fixtures/rpm-declarations/independent.ttl")
+        integrated = primary + manifest
+        shapes = self.shapes + Graph().parse(ROOT / "core/core.shacl.ttl")
+        for regime in ("none", "rdfs"):
+            for name, graph in (("primary", primary), ("manifest", manifest), ("union", integrated)):
+                with self.subTest(inference=regime, graph=name):
+                    conforms, _, detail = validate(
+                        graph, shacl_graph=shapes, ont_graph=self.ontology, inference=regime)
+                    self.assertTrue(conforms, detail)
+
+        integrated.remove((DECL, RPM.declaredToken, None))
+        conforms, report, _ = validate(integrated, shacl_graph=shapes, ont_graph=self.ontology)
+        self.assertFalse(conforms)
+        self.assertIn(DECL, set(report.objects(None, SH.focusNode)))
+
+    def test_primary_source_rejects_unbacked_edges_even_without_declaration_links(self):
+        for predicate in (PKG.hasDependency, PKG.providesCapability, PKG.requiresCapability):
+            with self.subTest(predicate=predicate):
+                graph = fixture()
+                graph.add((EX.unlinkedPackage, predicate, CAP))
+                self.check(graph, False, EX.unlinkedPackage)
 
     def test_named_occurrences_not_blank_nodes_or_arbitrary_identifiers(self):
         graph = fixture()

@@ -1,0 +1,17 @@
+@prefix ex: <https://example.org/rpm/> .
+@prefix pkg: <https://purl.org/packagegraph/ontology/core#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# A manifest describes the same RPM as contract.ttl, from a different source.
+ex:package a pkg:BinaryPackage ;
+    pkg:hasVersion ex:version ;
+    pkg:hasDependency ex:manifestDependency ;
+    pkg:providesCapability ex:command .
+ex:version a pkg:Version ; pkg:versionString "1" .
+ex:manifestDependency a pkg:Dependency ;
+    pkg:dependencyType pkg:dependsOn ; pkg:dependencyTarget ex:helper ;
+    prov:wasDerivedFrom ex:manifest .
+ex:helper a pkg:PackageIdentity ; pkg:identityName "helper" ; rdfs:label "helper" .
+ex:command a pkg:Capability ; pkg:capabilityName "example-cli" ; rdfs:label "example-cli" .
+ex:manifest a pkg:DataSnapshot ; rdfs:label "Independent package manifest" .

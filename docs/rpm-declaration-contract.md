@@ -100,12 +100,30 @@ source occurrence plus declaring-package context; repeated equal entries stay
 distinct. Recompression does not change the uncompressed digest. The published
 manifest pins one data base and source/collector/ontology/profile versions.
 
-Three new node shapes validate declarations, referenced capabilities, and their
-declaring packages. Targets include objects of `hasDeclaration` and subjects of
-declaration fields so stripping a type does not hide a malformed record.
-Run on **asserted data with inference disabled first**, then separately under
-the declared reasoning regime. RDFS/OWL can restore absent types or inverse
-links; inferred conformance is not evidence of complete serialization.
+1. **Validate each primary.xml export before combining sources.** Supply the
+   asserted Turtle graph from one snapshot. For a dataset stored in named
+   graphs, export that snapshot's graph. The following command runs the RPM
+   module shapes and the `rpm-primary-v1` source shape with inference disabled.
+
+   ```sh
+   python scripts/validate_rpm_source.py primary-output.ttl
+   ```
+
+   The source shape rejects package dependency projections and legacy RPM
+   edges. Each capability shortcut in this graph must have its own supporting
+   Provides or Requires occurrence. Checking the export in isolation prevents
+   another source from supplying a missing occurrence or shortcut.
+2. **Validate the combined graph with the module shapes.** Load the usual
+   core and RPM shapes, including `ecosystems/rpm/rpm.shacl.ttl`. These check
+   the structure of each declaration, its capability and its declaring package.
+   An independent manifest can assert `pkg:hasDependency` or a capability on
+   the same RPM. That assertion keeps its own evidence. A flattened union
+   alone cannot establish which input asserted a triple.
+
+The module shapes target objects of `rpm:hasDeclaration` and subjects of
+declaration fields so a partial record remains visible if its type is lost.
+Run any additional inference checks separately. RDFS can supply missing types,
+and OWL can supply inverse links that the producer omitted.
 
 SHACL checks structure, linkage, canonical capability encoding and declaration
 IRI syntax. It cannot establish from RDF alone that the declared source existed,
