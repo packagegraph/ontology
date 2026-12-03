@@ -123,32 +123,7 @@ rpm:DeclaringPackageShape a sh:NodeShape ;
     sh:targetSubjectsOf rpm:hasDeclaration ;
     sh:targetObjectsOf rpm:declaringPackage ;
     sh:nodeKind sh:IRI ;
-    sh:class pkg:Package ;
-    sh:property [ sh:path pkg:directlyDependsOn ; sh:maxCount 0 ],
-                [ sh:path pkg:directlyProvides ; sh:maxCount 0 ],
-                [ sh:path pkg:hasDependency ; sh:maxCount 0 ],
-                [ sh:path rpm:rpmProvides ; sh:maxCount 0 ],
-                [ sh:path rpm:rpmRequires ; sh:maxCount 0 ],
-                [ sh:path rpm:rpmConflicts ; sh:maxCount 0 ],
-                [ sh:path rpm:rpmObsoletes ; sh:maxCount 0 ] ;
-    sh:sparql [
-        sh:message "Every shortcut on a profiled package needs an appropriate simple declaration; Conflicts/Obsoletes alone cannot support it."@en ;
-        sh:select """
-            PREFIX rpm: <https://purl.org/packagegraph/ontology/rpm#>
-            PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
-            SELECT $this WHERE {
-                { $this pkg:providesCapability ?cap . BIND(rpm:Provides AS ?kind) }
-                UNION
-                { $this pkg:requiresCapability ?cap . BIND(rpm:Requires AS ?kind) }
-                FILTER NOT EXISTS {
-                    $this rpm:hasDeclaration ?declaration .
-                    ?declaration rpm:declarationKind ?kind ; rpm:declaredCapability ?cap ;
-                                 rpm:declaredToken ?token .
-                    FILTER(!STRSTARTS(STR(?token), "("))
-                }
-            }
-        """
-    ] .
+    sh:class pkg:Package .
 
 rpm:VersionComponentsShape a sh:NodeShape ;
     sh:targetSubjectsOf rpm:epoch, rpm:release ;

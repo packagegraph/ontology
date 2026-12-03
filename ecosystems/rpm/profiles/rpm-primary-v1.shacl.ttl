@@ -1,0 +1,35 @@
+@prefix rpm: <https://purl.org/packagegraph/ontology/rpm#> .
+@prefix pkg: <https://purl.org/packagegraph/ontology/core#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+
+# Apply alongside rpm.shacl.ttl to the asserted output of one primary.xml snapshot.
+# Other sources can legitimately assert these properties on the same package.
+rpm:PrimarySourcePackageShape a sh:NodeShape ;
+    sh:targetSubjectsOf pkg:directlyDependsOn, pkg:directlyProvides, pkg:hasDependency,
+        rpm:rpmProvides, rpm:rpmRequires, rpm:rpmConflicts, rpm:rpmObsoletes,
+        pkg:providesCapability, pkg:requiresCapability ;
+    sh:property [ sh:path pkg:directlyDependsOn ; sh:maxCount 0 ],
+                [ sh:path pkg:directlyProvides ; sh:maxCount 0 ],
+                [ sh:path pkg:hasDependency ; sh:maxCount 0 ],
+                [ sh:path rpm:rpmProvides ; sh:maxCount 0 ],
+                [ sh:path rpm:rpmRequires ; sh:maxCount 0 ],
+                [ sh:path rpm:rpmConflicts ; sh:maxCount 0 ],
+                [ sh:path rpm:rpmObsoletes ; sh:maxCount 0 ] ;
+    sh:sparql [
+        sh:message "Each capability shortcut in this primary.xml graph needs a matching simple Provides or Requires occurrence."@en ;
+        sh:select """
+            PREFIX rpm: <https://purl.org/packagegraph/ontology/rpm#>
+            PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+            SELECT $this ?value WHERE {
+                { $this pkg:providesCapability ?value . BIND(rpm:Provides AS ?kind) }
+                UNION
+                { $this pkg:requiresCapability ?value . BIND(rpm:Requires AS ?kind) }
+                FILTER NOT EXISTS {
+                    $this rpm:hasDeclaration ?declaration .
+                    ?declaration rpm:declarationKind ?kind ; rpm:declaredCapability ?value ;
+                                 rpm:declaredToken ?token .
+                    FILTER(!STRSTARTS(STR(?token), "("))
+                }
+            }
+        """
+    ] .

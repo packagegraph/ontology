@@ -62,6 +62,7 @@ validate-publication:
 
 .PHONY: validate-rpm-contract
 validate-rpm-contract:
+	@$(PYTHON) scripts/validate_rpm_source.py tests/fixtures/rpm-declarations/contract.ttl
 	@$(PYTHON) -m unittest discover -s tests -p 'test_rpm_*.py' -v
 
 .PHONY: validate-purls
