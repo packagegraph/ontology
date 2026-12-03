@@ -11,7 +11,7 @@ npm:bundledDependency a owl:ObjectProperty ;
     IAO:0000115 "A dependency that is bundled inside the package tarball rather than installed separately."@en ;
     rdfs:domain npm:NpmPackage ;
     rdfs:isDefinedBy npm: ;
-    rdfs:range npm:NpmPackage .
+    rdfs:range pkg:PackageEntity .
 
 npm:deprecated a owl:DatatypeProperty ;
     rdfs:label "deprecated"@en ;
@@ -88,7 +88,7 @@ npm:optionalDependsOn a owl:ObjectProperty ;
     IAO:0000115 "An optional dependency that is installed if available but does not cause failure if missing. These are weak dependencies that enhance functionality but are not required."@en ;
     rdfs:domain npm:NpmPackage ;
     rdfs:isDefinedBy npm: ;
-    rdfs:range npm:NpmPackage ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:suggests .
 
 npm:peerDependsOn a owl:ObjectProperty ;
@@ -96,7 +96,7 @@ npm:peerDependsOn a owl:ObjectProperty ;
     IAO:0000115 "A peer dependency — the host package must provide this dependency rather than installing it. The peer is expected to be present in the environment, similar to provided dependencies in other ecosystems."@en ;
     rdfs:domain npm:NpmPackage ;
     rdfs:isDefinedBy npm: ;
-    rdfs:range npm:NpmPackage ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:recommends .
 
 npm:publishedTo a owl:ObjectProperty ;

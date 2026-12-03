@@ -7,6 +7,26 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `maven:declarationOrder` preserves the order needed to investigate equal-depth mediation.
+- `pkg:ScopedDependencyResolution` records the concrete root, resolver, snapshot and selected edges with their effective scopes. To assert complete coverage, identify the target `pkg:resolutionScope`, set `pkg:resolutionComplete` and link the captured output with `prov:wasDerivedFrom`.
+- `pkg:QualifiedPackageCorrespondence` records the upstream identity, claimed version, evidence and method for an RPM provider or bundling claim.
+- `sec:RangeMatch` records a sourced positive version comparison for one concrete build. Named ranges require evidence of the native coordinate and ecosystem. `sec:normalizedPackageName` records a method's evaluated native comparison key when spelling differs. `sec:AttributedAssessment` records an issuer's product disposition and supporting records. An occurrence-specific assessment ties the copy to its package, its platform manifest and snapshot, or the layer in which an installation was observed. Different issuers can report different conclusions. A `not_affected` assessment accepts any of the five OpenVEX justifications or an impact statement.
+- `sec:BlastRadiusMeasurement` records a vulnerability, population, counting unit, dependency scope, versioned rule, snapshot, computation time, count and optional unresolved count.
+- `oci:LayerDescriptor` records each occurrence of a layer blob in a manifest. `oci:InventoryObservation` records coverage and positive witnesses for the final OS package database, merged files or nested archives of one platform manifest. An absence conclusion requires complete coverage in all relevant scopes and resolution of all relevant candidates.
+- `make test-cq` now exercises impact queries and regression fixtures for Maven classpath membership, vulnerability identifiers, product assessments, impact counts, surviving image files, inventory coverage, absence at an exact path, and installed RPM candidates. [CQ-MVN-09 through CQ-MVN-11 and CQ-SEC-09 through CQ-SEC-14](docs/competency-questions.md)
+
+### Changed
+
+- Legacy OSV ranges can retain every source event on a single range. CQ-SEC-03 and CQ-MVN-02 return each unpaired boundary with its type and version when several intervals are possible. Duplicate witnesses of a boundary and multiple evaluation limits preserve a uniquely determined interval and their own event identities. Qualified matches can cite a source-linked interval or an enumeration of affected versions. [Published vulnerability version ranges](docs/competency-questions.md#cq-sec-03-vulnerability-version-range)
+- `pkg:dependencyRelation` covers dependencies across phases and scopes. `pkg:directlyDependsOn` projects declaration targets under that broad relation. `pkg:dependsOn` is reserved for operational requirements. Rebuild materialized entailments from preserved assertions when upgrading. Existing explicitly asserted operational requirements retain their meaning.
+
+### Migration
+
+- Preserve historical range events, name-and-ecosystem ranges, base resolutions, packaging claims and basic assessments. To use name-based Maven ranges in identity queries, use the canonical Maven ecosystem IRI or record an explicit equivalence for the producer's ecosystem identifier. Historical correspondence and edge records can stand alone or be shared. When publishing a qualified inventory, give each qualified claim one owning package and each scoped run its own edge occurrences. Record the source evidence, scope and snapshot. A capability remains evidence of the advertised upstream coordinate. A separate vendor assessment determines the reported disposition of the RPM build.
+- The deprecated `sec:blastRadius` integer remains readable with its original context unspecified. Missing unresolved counts are unknown. Populate `oci:LayerDescriptor` from the manifest's ordered descriptor array. Historical blob-level indices, layer membership and installed-package assertions alone leave final-file coverage unknown.
+
 ## [0.15.0] - 2026-09-24
 
 ### Changed

@@ -1072,3 +1072,43 @@ ex:arch-x86-64 a pkg:Architecture ;
     pkg:assessedAgainstSnapshot <https://packagegraph.github.io/d/snap/kubernetes/2026-08-30> ;
     pkg:lineageConfirmed true ;
     pkg:lineageEvidence "public-build-provenance" .
+
+# A synthetic resolver selected libssl3 for this wget invocation.
+ex:wget-example-run a pkg:ScopedDependencyResolution ;
+    pkg:resolvedForRoot ex:wget-deb ;
+    pkg:resolvedByMethod "example resolver 1.0" ;
+    pkg:resolvedAgainstSnapshot ex:wget-example-snapshot ;
+    pkg:hasResolvedEdge [
+        a pkg:ResolvedDependency ;
+        pkg:resolvedFrom ex:wget-deb ;
+        pkg:resolvedTo ex:libssl3-deb ;
+        pkg:effectiveScope "runtime"
+    ] .
+
+ex:wget-example-snapshot a pkg:DataSnapshot ;
+    rdfs:label "Synthetic wget dependency snapshot" ;
+    pkg:snapshotSource "illustrative resolver input" ;
+    pkg:snapshotTimestamp "2026-12-02T00:00:00Z"^^xsd:dateTime .
+
+# This illustrative provider advertises a coordinate. Contents require separate evidence.
+ex:example-provider a pkg:Package ;
+    pkg:packageName "example-provider" ;
+    pkg:hasVersion [ a pkg:Version ; pkg:versionString "1.0-2" ] ;
+    pkg:packagesUpstream [
+        a pkg:QualifiedPackageCorrespondence ;
+        pkg:correspondenceTarget ex:example-api ;
+        pkg:claimKind "provides" ;
+        pkg:correspondenceVersion "1.0" ;
+        pkg:correspondenceMethod "example package metadata reader 1.0" ;
+        pkg:correspondenceEvidence "mvn(org.example:api) = 1.0" ;
+        pkg:correspondenceSnapshot ex:example-provider-snapshot ;
+        pkg:correspondenceAssessedAt "2026-12-02T00:00:00Z"^^xsd:dateTime
+    ] .
+ex:example-api a pkg:PackageIdentity ;
+    rdfs:label "Example Maven API" ;
+    pkg:identityName "org.example:api" ;
+    pkg:purl "pkg:maven/org.example/api"^^xsd:anyURI .
+ex:example-provider-snapshot a pkg:DataSnapshot ;
+    rdfs:label "Synthetic provider metadata snapshot" ;
+    pkg:snapshotSource "illustrative package metadata" ;
+    pkg:snapshotTimestamp "2026-12-02T00:00:00Z"^^xsd:dateTime .

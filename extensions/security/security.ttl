@@ -92,6 +92,126 @@ sec:affectsPackageName a owl:DatatypeProperty ;
     rdfs:isDefinedBy sec: ;
     rdfs:range xsd:string .
 
+sec:affectsIdentity a owl:ObjectProperty ;
+    rdfs:label "affects package identity"@en ;
+    IAO:0000115 "Traversable link from an affected range to the PackageIdentity it concerns, complementing the literal affectsPackageName for cross-ecosystem joins."@en ;
+    rdfs:comment "Links an affected range to the PackageIdentity it concerns"@en ;
+    rdfs:domain sec:AffectedRange ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range pkg:PackageIdentity .
+
+sec:affectsPurl a owl:DatatypeProperty ;
+    rdfs:label "affects PURL"@en ;
+    IAO:0000115 "Package URL identifying the affected package, as a versionless PURL on the range scope (e.g. pkg:maven/com.fasterxml.jackson.core/jackson-databind)."@en ;
+    rdfs:comment "Versionless PURL of the affected package in this range"@en ;
+    rdfs:domain sec:AffectedRange ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range xsd:anyURI .
+
+sec:affectsRelease a owl:ObjectProperty ;
+    rdfs:label "affects distribution release"@en ;
+    IAO:0000115 "Optional distribution-release scope: this range applies only within the named DistributionRelease (e.g. RHEL 9 vs Fedora 43 can fix at different versions)."@en ;
+    rdfs:comment "Optional scope limiting this range to a specific DistributionRelease"@en ;
+    rdfs:domain sec:AffectedRange ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range pkg:DistributionRelease .
+
+sec:rangeExpression a owl:DatatypeProperty ;
+    rdfs:label "range expression"@en ;
+    IAO:0000115 "The original interval expression as published by the advisory source (e.g. GitLab affected_range, fixed_versions)."@en ;
+    rdfs:comment "Original range expression from the source advisory"@en ;
+    rdfs:domain sec:AffectedRange ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range xsd:string .
+
+sec:versionScheme a owl:DatatypeProperty ;
+    rdfs:label "version scheme"@en ;
+    IAO:0000115 "Version comparison scheme applied to this range (e.g. maven ComparableVersion, rpmvercmp, dpkg, semver)."@en ;
+    rdfs:comment "Version scheme for range evaluation"@en ;
+    rdfs:domain sec:AffectedRange ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range xsd:string .
+
+sec:lowerBound a owl:DatatypeProperty ;
+    rdfs:label "lower bound"@en ;
+    IAO:0000115 "Inclusive or exclusive lower bound version of this single-interval range."@en ;
+    rdfs:comment "Lower bound version for this interval"@en ;
+    rdfs:domain sec:AffectedRange ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range xsd:string .
+
+sec:lowerBoundInclusive a owl:DatatypeProperty ;
+    rdfs:label "lower bound inclusive"@en ;
+    IAO:0000115 "Whether lowerBound is inclusive (true for '['/introduced) or exclusive."@en ;
+    rdfs:comment "Whether lower bound is inclusive"@en ;
+    rdfs:domain sec:AffectedRange ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range xsd:boolean .
+
+sec:upperBound a owl:DatatypeProperty ;
+    rdfs:label "upper bound"@en ;
+    IAO:0000115 "Inclusive or exclusive upper bound version of this single-interval range."@en ;
+    rdfs:comment "Upper bound version for this interval"@en ;
+    rdfs:domain sec:AffectedRange ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range xsd:string .
+
+sec:upperBoundInclusive a owl:DatatypeProperty ;
+    rdfs:label "upper bound inclusive"@en ;
+    IAO:0000115 "Whether upperBound is inclusive (for last_affected) or exclusive (for fixed)."@en ;
+    rdfs:comment "Whether upper bound is inclusive"@en ;
+    rdfs:domain sec:AffectedRange ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range xsd:boolean .
+
+sec:limitEvent a owl:DatatypeProperty ;
+    rdfs:label "limit"@en ;
+    IAO:0000115 "A single OSV limit on evaluation of the whole affected range. When the source supplies different limits, preserve each as a RangeEvent of type event-limit. A candidate passes the limit check if it precedes any of those limits under the range's comparison rules."@en ;
+    rdfs:comment "OSV limit upper bound"@en ;
+    rdfs:domain sec:AffectedRange ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range xsd:string .
+
+sec:affectedVersionString a owl:DatatypeProperty ;
+    rdfs:label "affected version string"@en ;
+    IAO:0000115 "Discrete enumerated affected version (OSV affected[].versions[]). Complements interval ranges."@en ;
+    rdfs:comment "One discrete enumerated affected version"@en ;
+    rdfs:domain sec:AffectedRange ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range xsd:string .
+
+sec:advisorySource a owl:ObjectProperty ;
+    rdfs:label "advisory source"@en ;
+    IAO:0000115 "Named source/provenance of the advisory record (e.g. NVD, GitLab Advisory DB, GitHub GHSA, OSV). Use a SKOS concept or URI."@en ;
+    rdfs:comment "Provenance source of the advisory"@en ;
+    rdfs:domain sec:SecurityAdvisory ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range skos:Concept .
+
+sec:aliasVulnerability a owl:ObjectProperty, owl:SymmetricProperty ;
+    rdfs:label "alias vulnerability"@en ;
+    IAO:0000115 "Alias/related vulnerability (multi-identifier: CVE+GHSA+GMS-*). Symmetric."@en ;
+    rdfs:comment "Links aliased/related vulnerability identifiers"@en ;
+    rdfs:domain sec:Vulnerability ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range sec:Vulnerability .
+
+sec:aliasId a owl:DatatypeProperty ;
+    rdfs:label "alias identifier"@en ;
+    IAO:0000115 "Literal alias identifier string (CVE, GHSA, GMS-*, etc.) attached to a vulnerability."@en ;
+    rdfs:comment "Literal alias identifier"@en ;
+    rdfs:domain sec:Vulnerability ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range xsd:string .
+sec:patchesVulnerability a owl:ObjectProperty ;
+    rdfs:label "patches vulnerability"@en ;
+    IAO:0000115 "Links a distro patch (rpm:Patch or generic Patch) to the Vulnerability it backports/addresses, so later releases inheriting the fix do not re-appear as vulnerable via NOT EXISTS checks."@en ;
+    rdfs:comment "Links a distro-specific patch to the vulnerability it patches"@en ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range sec:Vulnerability .
+
+
+
 sec:affectsVersion a owl:ObjectProperty ;
     rdfs:label "affects version"@en ;
     IAO:0000115 "Associates a vulnerability with the package versions it affects."@en ;
@@ -103,11 +223,99 @@ sec:affectsVersion a owl:ObjectProperty ;
 
 sec:blastRadius a owl:DatatypeProperty ;
     rdfs:label "blast radius"@en ;
-    IAO:0000115 "The number of distinct package identities that transitively depend on packages affected by this vulnerability. Quantifies the downstream impact scope — a vulnerability with blast radius 5,000 affects far more of the ecosystem than one with blast radius 10, regardless of CVSS score."@en ;
-    rdfs:comment "Count of package identities transitively exposed to this vulnerability"@en ;
+    IAO:0000115 "Legacy count of distinct package identities reported to depend transitively on affected packages. Its population, dependency selection, method and snapshot are unspecified."@en ;
+    rdfs:comment "Preserve published scalar counts. Publish new results as BlastRadiusMeasurement records and retain unknown context on historical data."@en ;
     rdfs:domain sec:Vulnerability ;
     rdfs:isDefinedBy sec: ;
+    rdfs:range xsd:integer ;
+    owl:deprecated true ;
+    dcterms:isReplacedBy sec:BlastRadiusMeasurement .
+
+sec:BlastRadiusMeasurement a owl:Class ;
+    rdfs:label "blast radius measurement"@en ;
+    IAO:0000115 "A count of distinct units meeting a versioned impact rule for one vulnerability in an identified population and inventory snapshot, over a specified dependency scope. prov:generatedAtTime records when the count was computed. Each population, counting unit, rule or snapshot can yield a separate observation."@en ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:subClassOf prov:Entity .
+
+sec:measuredVulnerability a owl:ObjectProperty ;
+    rdfs:label "measured vulnerability"@en ;
+    IAO:0000115 "The vulnerability whose downstream impact was counted in this measurement."@en ;
+    rdfs:domain sec:BlastRadiusMeasurement ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range sec:Vulnerability .
+
+sec:measurementPopulation a owl:ObjectProperty ;
+    rdfs:label "measurement population"@en ;
+    IAO:0000115 "An IRI identifying the bounded inventory or population considered, such as a release repository, CI project set or fleet."@en ;
+    rdfs:domain sec:BlastRadiusMeasurement ;
+    rdfs:isDefinedBy sec: .
+
+sec:measurementSnapshot a owl:ObjectProperty ;
+    rdfs:label "measurement snapshot"@en ;
+    IAO:0000115 "The immutable inventory or input-data snapshot against which a measurement or range match was computed."@en ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range pkg:DataSnapshot .
+
+sec:measurementMethod a owl:DatatypeProperty ;
+    rdfs:label "measurement method"@en ;
+    IAO:0000115 "A versioned rule or implementation identifier sufficient to interpret the observation. For an impact count, it defines inclusion, traversal and deduplication. For a range match, it identifies the ecosystem-specific comparator and matching policy."@en ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range xsd:string .
+
+sec:dependencyScope a owl:ObjectProperty ;
+    rdfs:label "dependency scope"@en ;
+    IAO:0000115 "An IRI identifying which dependency edges or occurrences the measurement includes, such as the resolved runtime classpath or declared build dependencies. A named scope can describe several eligible edge types."@en ;
+    rdfs:domain sec:BlastRadiusMeasurement ;
+    rdfs:isDefinedBy sec: .
+
+sec:countingUnit a owl:ObjectProperty ;
+    rdfs:label "counting unit"@en ;
+    IAO:0000115 "An IRI identifying the unit counted once by the measurement, for example pkg:PackageIdentity, pkg:Package or an OCI image manifest. Both the impact count and the unresolved count use this unit."@en ;
+    rdfs:domain sec:BlastRadiusMeasurement ;
+    rdfs:isDefinedBy sec: .
+
+sec:impactCount a owl:DatatypeProperty ;
+    rdfs:label "impact count"@en ;
+    IAO:0000115 "The nonnegative number of distinct units in the specified population that satisfy the measurement's impact rule."@en ;
+    rdfs:domain sec:BlastRadiusMeasurement ;
+    rdfs:isDefinedBy sec: ;
     rdfs:range xsd:integer .
+
+sec:unresolvedCount a owl:DatatypeProperty ;
+    rdfs:label "unresolved count"@en ;
+    IAO:0000115 "The number of additional distinct units whose disposition the rule could not determine. Absence means this number was not established. An explicit zero records that the computation found none."@en ;
+    rdfs:domain sec:BlastRadiusMeasurement ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range xsd:integer .
+
+sec:RangeMatch a owl:Class ;
+    rdfs:label "affected range match"@en ;
+    IAO:0000115 "A positive observation that the version of a concrete package falls within one named advisory range. The vulnerability is reached via the inverse of hasAffectedRange. The attributed evaluator verifies the ecosystem and coordinate, applies the published bounds, inclusion flags, event semantics or enumerated versions with its stated comparator, and cites the source record with prov:wasDerivedFrom. Its result establishes membership in that source's range. A vendor or deployment disposition is recorded as a separate assessment."@en ;
+    rdfs:comment "For a named range, identify the package's native ecosystem and coordinate. Use the same ecosystem IRI on the range and the package, identity or distribution, or declare an equivalent ecosystem with owl:sameAs or skos:exactMatch. Native Maven evidence identifies maven:MavenEcosystem. If the ecosystem normalizes names, publish the evaluated native key with normalizedPackageName. Maven uses its groupId and artifactId. For a PURL-scoped range publish the matching canonical versionless PURL on the package's identity. The comparator performs native version ordering."@en ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:subClassOf prov:Entity .
+
+sec:matchedPackage a owl:ObjectProperty ;
+    rdfs:label "matched package"@en ;
+    IAO:0000115 "The concrete, versioned package compared to the source range."@en ;
+    rdfs:domain sec:RangeMatch ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range pkg:Package .
+
+sec:normalizedPackageName a owl:DatatypeProperty ;
+    rdfs:label "normalized source package name"@en ;
+    IAO:0000115 "The native comparison key obtained by normalizing the advisory range's affectsPackageName under this match's versioned ecosystem method. The raw advisory name stays on the range and the compared package must corroborate the resulting key. The attribution and source records of the observation identify who asserts the mapping."@en ;
+    rdfs:domain sec:RangeMatch ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range xsd:string .
+
+sec:matchedRange a owl:ObjectProperty ;
+    rdfs:label "matched affected range"@en ;
+    IAO:0000115 "The affected interval or enumeration against which the positive observation was established. A supplied identity or versionless PURL must match the concrete package's identity, and a supplied distribution release must match its release."@en ;
+    rdfs:comment "When the boundary facts leave interval pairing undetermined, identify the interpreted interval or the independently enumerated affected versions on a separate source-linked range before recording a qualified match."@en ;
+    rdfs:domain sec:RangeMatch ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range sec:AffectedRange .
 
 sec:baseScore a owl:DatatypeProperty ;
     rdfs:label "base score"@en ;
@@ -121,7 +329,7 @@ sec:cpeId a owl:DatatypeProperty ;
     rdfs:label "CPE identifier"@en ;
     IAO:0000115 "Common Platform Enumeration (CPE) 2.3 identifier linking this package to NVD vulnerability feeds. Format: cpe:2.3:a:vendor:product:version:*:*:*:*:*:*:*. Enables cross-referencing with CVE databases."@en ;
     rdfs:comment "Common Platform Enumeration identifier for the package"@en ;
-    rdfs:domain pkg:PackageIdentity ;
+    rdfs:domain pkg:PackageEntity ;
     rdfs:isDefinedBy sec: ;
     rdfs:range xsd:string .
 
@@ -239,8 +447,8 @@ sec:hasCWE a owl:ObjectProperty ;
 
 sec:hasRangeEvent a owl:ObjectProperty ;
     rdfs:label "has range event"@en ;
-    IAO:0000115 "Associates an affected range with version or commit markers indicating when a vulnerability was introduced, when it was fixed, or the last known affected version. Maps to OSV schema's affected[].ranges[].events[] array."@en ;
-    rdfs:comment "Links an affected range to a discrete event marking when the vulnerability was introduced, fixed, or last affected"@en ;
+    IAO:0000115 "Associates an affected range with one source event from OSV affected[].ranges[].events[]. Each link preserves the event's identity, type and version or commit. The links on one range form an unordered set."@en ;
+    rdfs:comment "Links a range to an introduction, fix, last affected version or limit."@en ;
     rdfs:domain sec:AffectedRange ;
     rdfs:isDefinedBy sec: ;
     rdfs:range sec:RangeEvent .
@@ -378,9 +586,8 @@ sec:advisoryId a owl:DatatypeProperty,
 
 sec:cveId a owl:DatatypeProperty ;
     rdfs:label "CVE identifier"@en ;
-    IAO:0000115 "The unique Common Vulnerabilities and Exposures identifier."@en ;
-    rdfs:comment "The unique CVE identifier for the vulnerability"@en ;
-    rdfs:domain sec:Vulnerability ;
+    IAO:0000115 "The unique Common Vulnerabilities and Exposures identifier. Applicable to both sec:Vulnerability and sec:CVE records."@en ;
+    rdfs:comment "The unique CVE identifier for the vulnerability or CVE entity"@en ;
     rdfs:isDefinedBy sec: ;
     rdfs:range xsd:string .
 
@@ -416,15 +623,16 @@ sec:PatchActivity a owl:Class ;
 
 sec:RangeEvent a owl:Class ;
     rdfs:label "Range Event"@en ;
-    IAO:0000115 "A version or commit marker indicating when a vulnerability was introduced into the codebase, when it was fixed, or the last known affected version. Maps to OSV schema's affected[].ranges[].events[] structure."@en ;
-    rdfs:comment "A discrete event in a vulnerability's affected version range (introduced, fixed, or last_affected)"@en ;
+    IAO:0000115 "A source version or commit marker for the introduction or fix of a vulnerability, its last known affected version, or a limit on evaluation of the range."@en ;
+    rdfs:comment "One event in OSV affected[].ranges[].events[]."@en ;
     rdfs:isDefinedBy sec: ;
     rdfs:subClassOf owl:Thing .
 
 sec:AffectedRange a owl:Class ;
     rdfs:label "Affected Range"@en ;
-    IAO:0000115 "A reified affected range entity that associates a vulnerability with an ecosystem, package name, version range type (SEMVER/ECOSYSTEM/GIT), and discrete range events (introduced/fixed/last_affected). This models the OSV schema's affected[].ranges[] structure, enabling precise version-specific vulnerability queries."@en ;
-    rdfs:comment "A version range specification for packages affected by a vulnerability, following the OSV schema model"@en ;
+    IAO:0000115 "A source assertion about affected versions of a package. A legacy OSV range can retain multiple unpaired boundary events. Each canonical interval has its own range node with its bounds and inclusion flags. Distinct events with the same type and version witness one boundary fact. Canonical bounds and corresponding source events on the same node must agree. Evaluation limits and enumerated affectedVersionString values record independent source facts."@en ;
+    rdfs:comment "A source's version range for a package. Link the specific publishing record with prov:wasDerivedFrom and its issuer with prov:wasAttributedTo when known, so advisories attached to the same vulnerability retain their own range assertions."@en ;
+    rdfs:seeAlso <https://ossf.github.io/osv-schema/#evaluation> ;
     rdfs:isDefinedBy sec: ;
     rdfs:subClassOf owl:Thing .
 
@@ -488,22 +696,127 @@ sec:SecurityAdvisory a owl:Class ;
 
 sec:Vulnerability a owl:Class ;
     rdfs:label "Vulnerability"@en ;
-    IAO:0000115 "A known security vulnerability in software, identified and tracked using the Common Vulnerabilities and Exposures (CVE) system, including severity scoring and impact assessment."@en ;
-    rdfs:comment "A known security vulnerability identified by a CVE record. Cross-references SPDX 3.0 Vulnerability concept but models additional OSV-aligned version ranges and provenance chains not present in SPDX."@en ;
+    IAO:0000115 "A known software security vulnerability. CVE, GHSA, OSV and other source identifiers may identify the same vulnerability. A CVE assignment is optional."@en ;
+    rdfs:comment "Supports OSV-aligned affected ranges, provenance, severity scores and product assessments."@en ;
     rdfs:isDefinedBy sec: ;
     rdfs:seeAlso spdx:Vulnerability ;
-    rdfs:subClassOf [ a owl:Restriction ;
-            owl:cardinality 1 ;
-            owl:onProperty sec:cveId ],
-        owl:Thing .
+    rdfs:subClassOf owl:Thing .
+
+sec:assessmentStatus a owl:ObjectProperty ;
+    rdfs:label "assessment status"@en ;
+    IAO:0000115 "VEX/CSAF status of the assessment: affected, not_affected, fixed, under_investigation, unknown (OpenVEX-aligned)."@en ;
+    rdfs:comment "Status of the vulnerability assessment"@en ;
+    rdfs:domain sec:VulnerabilityAssessment ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range skos:Concept .
+
+sec:assessmentJustification a owl:ObjectProperty ;
+    rdfs:label "assessment justification"@en ;
+    IAO:0000115 "VEX justification when not_affected: e.g. vulnerable_code_not_present, component_not_present, inline_mitigations_already_exist."@en ;
+    rdfs:comment "Justification for not_affected"@en ;
+    rdfs:domain sec:VulnerabilityAssessment ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range skos:Concept .
+
+sec:impactStatement a owl:DatatypeProperty ;
+    rdfs:label "impact statement"@en ;
+    IAO:0000115 "A source's explanation of the impact of a vulnerability on the assessed product. An OpenVEX not_affected statement may supply this explanation, a status justification, or both."@en ;
+    rdfs:domain sec:VulnerabilityAssessment ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range xsd:string .
+
+sec:AttributedAssessment a owl:Class ;
+    rdfs:label "attributed vulnerability assessment"@en ;
+    IAO:0000115 "A vulnerability assessment whose issuer is identified with prov:wasAttributedTo and whose supporting records are linked individually with prov:wasDerivedFrom. Sources can include a vendor advisory, range match, build attestation, inventory or deployment record. A separate assessment preserves each source's conclusion about a concrete subject or a particular occurrence within it."@en ;
+    rdfs:comment "For OCI subjects, pin the assessed bytes with imageDigest on a platform manifest, indexDigest on an image index, or compressedDigest on a stored layer blob. A historical package installation also identifies its descriptor position in a digest-addressed manifest."@en ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:subClassOf sec:VulnerabilityAssessment, prov:Entity .
+
+sec:assessmentOccurrence a owl:ObjectProperty ;
+    rdfs:label "assessment occurrence"@en ;
+    IAO:0000115 "The specific component occurrence covered by an assessment of its enclosing product, such as an installed file, embedded archive member or image package installation. Use separate assessments for separately evaluated copies. An occurrence-specific result applies only to that copy."@en ;
+    rdfs:comment "For an attributed claim, link a package to its file or embedding. For a platform manifest, cite a file observed in its final inventory at the assessed snapshot. A layer assessment can identify a file in the layer or a historical installation via its manifest's layer descriptor. An index-wide assessment covers the index as a whole. Assess a platform-specific copy on its manifest."@en ;
+    rdfs:domain sec:VulnerabilityAssessment ;
+    rdfs:isDefinedBy sec: .
+
+sec:exposureKind a owl:ObjectProperty ;
+    rdfs:label "exposure kind"@en ;
+    IAO:0000115 "How the subject is (or is not) exposed: direct, transitive, bundled, packaged, container-installed."@en ;
+    rdfs:comment "Exposure mechanism for this assessment"@en ;
+    rdfs:domain sec:VulnerabilityAssessment ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range skos:Concept .
+
+sec:assessmentSubject a owl:ObjectProperty ;
+    rdfs:label "assessment subject"@en ;
+    IAO:0000115 "The concrete subject evaluated (Package or OCI Image/Manifest/Layer via PackageEntity when available) — never a PackageIdentity alone."@en ;
+    rdfs:comment "Subject of the vulnerability assessment"@en ;
+    rdfs:domain sec:VulnerabilityAssessment ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range prov:Entity .
+
+sec:assessesVulnerability a owl:ObjectProperty ;
+    rdfs:label "assesses vulnerability"@en ;
+    IAO:0000115 "The vulnerability this assessment evaluates."@en ;
+    rdfs:comment "Vulnerability under assessment"@en ;
+    rdfs:domain sec:VulnerabilityAssessment ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range sec:Vulnerability .
+
+sec:evidencePath a owl:DatatypeProperty ;
+    rdfs:label "evidence path"@en ;
+    IAO:0000115 "Evidence path or dependency chain that supports this status (e.g. app → spring-beans → jackson-databind via compileDependency)."@en ;
+    rdfs:comment "Evidence path for the assessment"@en ;
+    rdfs:domain sec:VulnerabilityAssessment ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range xsd:string .
+
+sec:assessedAt a owl:DatatypeProperty ;
+    rdfs:label "assessed at"@en ;
+    IAO:0000115 "Timestamp when this assessment was computed. Keep distinct from pkg:assessedAt (RebuildAssessment) by domain, or use rdfs:seeAlso."@en ;
+    rdfs:comment "When this assessment was computed"@en ;
+    rdfs:domain sec:VulnerabilityAssessment ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range xsd:dateTime .
+
+sec:assessmentMethod a owl:DatatypeProperty ;
+    rdfs:label "assessment method"@en ;
+    IAO:0000115 "Versioned scanner/comparator/method identifier (e.g. security-scan/v2). Pins rules for range evaluation so results are auditable."@en ;
+    rdfs:comment "Versioned assessment method"@en ;
+    rdfs:domain sec:VulnerabilityAssessment ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range xsd:string .
+
+sec:assessedAgainstSnapshot a owl:ObjectProperty ;
+    rdfs:label "assessed against snapshot"@en ;
+    IAO:0000115 "The DataSnapshot this assessment was evaluated against. Required for reproducibility — do not re-collect into a cited graph."@en ;
+    rdfs:comment "Snapshot this assessment was computed against"@en ;
+    rdfs:domain sec:VulnerabilityAssessment ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range pkg:DataSnapshot .
+
+sec:assessmentConfidence a owl:DatatypeProperty ;
+    rdfs:label "assessment confidence"@en ;
+    IAO:0000115 "Confidence score 0.0–1.0 for this assessment. Semantics are method-specific."@en ;
+    rdfs:comment "Confidence score 0.0–1.0"@en ;
+    rdfs:domain sec:VulnerabilityAssessment ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:range xsd:decimal .
+
+sec:VulnerabilityAssessment a owl:Class ;
+    rdfs:label "vulnerability assessment"@en ;
+    IAO:0000115 "A reified, timestamped, method-versioned, snapshot-pinned evaluation of a vulnerability against a concrete subject (Package or container image). Produces a status (affected/not_affected/fixed/under_investigation/unknown), optional justification, exposureKind, evidencePath, and confidence. Version-range comparison and solver evaluation stay outside SPARQL; their auditable results become first-class graph citizens. Modelled on pkg:RebuildAssessment (snapshot-pinned, versioned method, evidence-gated lineage promotion)."@en ;
+    rdfs:comment "Reified VEX/CSAF-aligned assessment of a vulnerability against a concrete subject"@en ;
+    rdfs:isDefinedBy sec: ;
+    rdfs:subClassOf owl:Thing .
 
 sec: a owl:Ontology ;
     rdfs:isDefinedBy sec: ;
     rdfs:label "Package Security Ontology"@en ;
-    dcterms:abstract "The Security ontology models CVE vulnerabilities, vendor security advisories (RHSA, DSA, GLSA), and CVSS severity scores. It links vulnerabilities to affected and fixed package versions, enabling SPARQL queries such as finding all packages in a distribution affected by a given CVE, or listing unpatched vulnerabilities for a release." ;
+    dcterms:abstract "The Security ontology models vulnerability records, vendor advisories, version ranges, product assessments and qualified impact counts. Explicit range matches and attributed dispositions preserve the context of each claim." ;
     dcterms:created "2025-09-05"^^xsd:date ;
     dcterms:creator <https://packagegraph.github.io/> ;
-    dcterms:description "A comprehensive ontology for modeling security vulnerabilities (CVEs), vendor security advisories (RHSA, DSA, GLSA), severity scoring, and their relationships to affected and fixed package versions." ;
+    dcterms:description "An ontology for modeling software vulnerabilities with or without CVE identifiers, vendor security advisories, severity scores, and the evidence for affected or fixed products." ;
     dcterms:license <https://creativecommons.org/publicdomain/zero/1.0/> ;
     dcterms:title "Package Security Ontology" ;
     rdfs:comment "Ontology for representing security vulnerabilities, advisories, and their relationships to software packages"@en ;
@@ -520,5 +833,5 @@ sec: a owl:Ontology ;
     owl:versionInfo "0.15.0" .
 
 [] a owl:AllDisjointClasses ;
-    owl:members ( pkg:Package sec:Vulnerability sec:SecurityAdvisory sec:AffectedRange sec:RangeEvent sec:CVSSScore sec:EPSSAssessment sec:CVE sec:PatchActivity ) .
+    owl:members ( pkg:Package sec:Vulnerability sec:SecurityAdvisory sec:AffectedRange sec:RangeEvent sec:CVSSScore sec:EPSSAssessment sec:CVE sec:PatchActivity sec:VulnerabilityAssessment sec:RangeMatch sec:BlastRadiusMeasurement ) .
 

@@ -66,6 +66,7 @@ ex:spring4shell-fixed a sec:RangeEvent ;
 
 # Ecosystem entity
 ex:maven-ecosystem a pkg:Ecosystem ;
+  skos:exactMatch maven:MavenEcosystem ;
   rdfs:label "Maven" .
 
 # ============================================================
@@ -156,7 +157,8 @@ ex:myapp-version a pkg:Version ;
 
 ex:myapp-spring-beans-dep a pkg:Dependency ;
   pkg:dependencyTarget ex:spring-beans-identity ;
-  pkg:dependencyType pkg:dependsOn ;
+  pkg:dependencyType maven:compileDependency ;
+  maven:declarationOrder 1 ;
   maven:hasExclusion ex:excl-commons-logging ;
   rdfs:label "myapp requires spring-beans (excluding commons-logging)" .
 
@@ -172,7 +174,8 @@ ex:guava-identity a pkg:PackageIdentity ;
 
 ex:myapp-guava-dep a pkg:Dependency ;
   pkg:dependencyTarget ex:guava-identity ;
-  pkg:dependencyType pkg:dependsOn ;
+  pkg:dependencyType maven:compileDependency ;
+  maven:declarationOrder 2 ;
   maven:hasExclusion ex:excl-findbugs-wildcard ;
   rdfs:label "myapp requires guava (excluding all findbugs artifacts)" .
 

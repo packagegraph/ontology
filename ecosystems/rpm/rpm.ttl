@@ -53,7 +53,7 @@ rpm:buildRequires a owl:ObjectProperty ;
     rdfs:comment "Build-time dependency relationship"@en ;
     rdfs:domain rpm:SourceRPM ;
     rdfs:isDefinedBy rpm: ;
-    rdfs:range rpm:RPMPackage ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:buildDependsOn .
 
 rpm:builtFromSRPM a owl:ObjectProperty ;
@@ -132,6 +132,7 @@ rpm:epoch a owl:DatatypeProperty,
     rdfs:subPropertyOf pkg:epoch .
 
 rpm:fileDigest a owl:DatatypeProperty ;
+    owl:deprecated true ;
     rdfs:label "file digest"@en ;
     IAO:0000115 "A cryptographic hash (typically MD5, SHA1, or SHA256) of a file contained in the RPM package for integrity verification."@en ;
     rdfs:comment "Cryptographic digest of a file"@en ;
@@ -140,6 +141,7 @@ rpm:fileDigest a owl:DatatypeProperty ;
     rdfs:range xsd:string .
 
 rpm:fileGroup a owl:DatatypeProperty ;
+    owl:deprecated true ;
     rdfs:label "file group"@en ;
     IAO:0000115 "Specifies the Unix group ownership of a file contained in the RPM package."@en ;
     rdfs:comment "Unix group of a file"@en ;
@@ -148,6 +150,7 @@ rpm:fileGroup a owl:DatatypeProperty ;
     rdfs:range xsd:string .
 
 rpm:fileMode a owl:DatatypeProperty ;
+    owl:deprecated true ;
     rdfs:label "file mode"@en ;
     IAO:0000115 "Specifies the Unix file permissions (mode bits) for a file contained in the RPM package."@en ;
     rdfs:comment "Unix file permissions mode"@en ;
@@ -156,6 +159,7 @@ rpm:fileMode a owl:DatatypeProperty ;
     rdfs:range xsd:int .
 
 rpm:fileName a owl:DatatypeProperty ;
+    owl:deprecated true ;
     rdfs:label "file name"@en ;
     IAO:0000115 "Specifies the full path and name of a file contained within the RPM package."@en ;
     rdfs:comment "Name of a file contained in the package"@en ;
@@ -164,6 +168,7 @@ rpm:fileName a owl:DatatypeProperty ;
     rdfs:range xsd:string .
 
 rpm:fileOwner a owl:DatatypeProperty ;
+    owl:deprecated true ;
     rdfs:label "file owner"@en ;
     IAO:0000115 "Specifies the Unix user ownership of a file contained in the RPM package."@en ;
     rdfs:comment "Unix owner of a file"@en ;
@@ -172,6 +177,7 @@ rpm:fileOwner a owl:DatatypeProperty ;
     rdfs:range xsd:string .
 
 rpm:fileSize a owl:DatatypeProperty ;
+    owl:deprecated true ;
     rdfs:label "file size"@en ;
     IAO:0000115 "Specifies the size in bytes of a file contained in the RPM package."@en ;
     rdfs:comment "Size of a file in bytes"@en ;
@@ -273,7 +279,7 @@ rpm:onPackage a owl:ObjectProperty ;
     rdfs:comment "Links a dependency relationship to the target package"@en ;
     rdfs:domain rpm:Dependency ;
     rdfs:isDefinedBy rpm: ;
-    rdfs:range rpm:RPMPackage .
+    rdfs:range pkg:PackageEntity .
 
 rpm:optFlags a owl:DatatypeProperty ;
     rdfs:label "optimization flags"@en ;
@@ -568,9 +574,6 @@ rpm:RPMPackage a owl:Class ;
         [ a owl:Restriction ;
             owl:cardinality 1 ;
             owl:onProperty rpm:buildTime ],
-        [ a owl:Restriction ;
-            owl:cardinality 1 ;
-            owl:onProperty rpm:release ],
         pkg:Package .
 
 rpm: a owl:Ontology ;

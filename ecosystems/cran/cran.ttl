@@ -26,7 +26,7 @@ cran:depends a owl:ObjectProperty ;
     IAO:0000115 "A Depends dependency — required for the package to load and function."@en ;
     rdfs:domain cran:CranPackage ;
     rdfs:isDefinedBy cran: ;
-    rdfs:range cran:CranPackage ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:dependsOn .
 
 cran:enhances a owl:ObjectProperty ;
@@ -34,14 +34,14 @@ cran:enhances a owl:ObjectProperty ;
     IAO:0000115 "An Enhances relationship — this package enhances another package."@en ;
     rdfs:domain cran:CranPackage ;
     rdfs:isDefinedBy cran: ;
-    rdfs:range cran:CranPackage .
+    rdfs:range pkg:PackageEntity .
 
 cran:imports a owl:ObjectProperty ;
     rdfs:label "imports"@en ;
     IAO:0000115 "An Imports dependency — namespaces imported but not attached to search path."@en ;
     rdfs:domain cran:CranPackage ;
     rdfs:isDefinedBy cran: ;
-    rdfs:range cran:CranPackage ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:dependsOn .
 
 cran:linkingTo a owl:ObjectProperty ;
@@ -49,8 +49,8 @@ cran:linkingTo a owl:ObjectProperty ;
     IAO:0000115 "A LinkingTo dependency — C/C++ headers needed for compilation."@en ;
     rdfs:domain cran:CranPackage ;
     rdfs:isDefinedBy cran: ;
-    rdfs:range cran:CranPackage ;
-    rdfs:subPropertyOf pkg:dependsOn .
+    rdfs:range pkg:PackageEntity ;
+    rdfs:subPropertyOf pkg:buildDependsOn .
 
 cran:maintainer a owl:DatatypeProperty ;
     rdfs:label "maintainer"@en ;
@@ -86,7 +86,7 @@ cran:suggests a owl:ObjectProperty ;
     IAO:0000115 "A Suggests dependency — optional, enhances functionality but not required."@en ;
     rdfs:domain cran:CranPackage ;
     rdfs:isDefinedBy cran: ;
-    rdfs:range cran:CranPackage ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:suggests .
 
 cran:systemRequirements a owl:DatatypeProperty ;

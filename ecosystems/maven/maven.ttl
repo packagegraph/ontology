@@ -4,6 +4,7 @@
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix pkg: <https://purl.org/packagegraph/ontology/core#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
 maven:POM a owl:Class ;
@@ -31,8 +32,8 @@ maven:compileDependency a owl:ObjectProperty ;
     IAO:0000115 "A compile-scope dependency available during compilation, testing, and runtime."@en ;
     rdfs:domain maven:MavenArtifact ;
     rdfs:isDefinedBy maven: ;
-    rdfs:range maven:MavenArtifact ;
-    rdfs:subPropertyOf pkg:dependsOn .
+    rdfs:range pkg:PackageEntity ;
+    rdfs:subPropertyOf pkg:dependencyRelation .
 
 maven:groupId a owl:DatatypeProperty ;
     rdfs:label "group ID"@en ;
@@ -82,8 +83,8 @@ maven:providedDependency a owl:ObjectProperty ;
     IAO:0000115 "A provided-scope dependency expected to be provided by the runtime environment (e.g., servlet-api by a web container)."@en ;
     rdfs:domain maven:MavenArtifact ;
     rdfs:isDefinedBy maven: ;
-    rdfs:range maven:MavenArtifact ;
-    rdfs:subPropertyOf pkg:recommends .
+    rdfs:range pkg:PackageEntity ;
+    rdfs:subPropertyOf pkg:dependencyRelation .
 
 maven:publishedTo a owl:ObjectProperty ;
     rdfs:label "published to"@en ;
@@ -97,7 +98,7 @@ maven:runtimeDependency a owl:ObjectProperty ;
     IAO:0000115 "A runtime-scope dependency required during execution but not compilation."@en ;
     rdfs:domain maven:MavenArtifact ;
     rdfs:isDefinedBy maven: ;
-    rdfs:range maven:MavenArtifact ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:dependsOn .
 
 maven:scope a owl:DatatypeProperty ;
@@ -113,16 +114,16 @@ maven:systemDependency a owl:ObjectProperty ;
     IAO:0000115 "A system-scope dependency expected to be provided by the JDK or operating system at an explicit filesystem path. Rarely used and generally discouraged in favor of repository-based dependencies."@en ;
     rdfs:domain maven:MavenArtifact ;
     rdfs:isDefinedBy maven: ;
-    rdfs:range maven:MavenArtifact ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:dependsOn .
 
 maven:testDependency a owl:ObjectProperty ;
     rdfs:label "test dependency"@en ;
-    IAO:0000115 "A test-scope dependency required only for compiling and running tests."@en ;
+    IAO:0000115 "A dependency declared on a Maven artifact for compiling and running its tests. Its predicate can be recorded as the dependencyType of a reified declaration."@en ;
     rdfs:domain maven:MavenArtifact ;
     rdfs:isDefinedBy maven: ;
-    rdfs:range maven:MavenArtifact ;
-    rdfs:subPropertyOf pkg:buildDependsOn .
+    rdfs:range pkg:PackageEntity ;
+    rdfs:subPropertyOf pkg:dependencyRelation .
 
 maven:DependencyExclusion a owl:Class ;
     rdfs:label "Dependency Exclusion"@en ;
@@ -158,11 +159,101 @@ maven:MavenRepository a owl:Class ;
     rdfs:isDefinedBy maven: ;
     rdfs:subClassOf pkg:Repository .
 
+maven:RuntimeClasspath a owl:NamedIndividual, skos:Concept ;
+    rdfs:label "Maven runtime classpath"@en ;
+    IAO:0000115 "A resolver output consisting of the selected direct and transitive dependencies on a root project's Maven runtime classpath. Its member edges have effective compile or runtime scope. A capture with partial or unreported completeness can record an unknown effective scope for a member."@en ;
+    rdfs:isDefinedBy maven: .
+
 maven:MavenEcosystem a owl:NamedIndividual,
         pkg:Ecosystem ;
     rdfs:label "Maven"@en ;
     IAO:0000115 "The Maven Central / JVM package ecosystem, covering Java, Kotlin, Scala, Groovy, and other JVM language artifacts distributed through Maven repositories."@en ;
     rdfs:isDefinedBy maven: .
+
+maven:hasParent a owl:ObjectProperty ;
+    rdfs:label "has parent"@en ;
+    IAO:0000115 "POM parent (groupId:artifactId:version). Declared on a maven:POM; points to the parent package/pom artifact."@en ;
+    rdfs:comment "Parent POM of this POM"@en ;
+    rdfs:domain maven:POM ;
+    rdfs:isDefinedBy maven: ;
+    rdfs:range pkg:PackageEntity .
+
+maven:importsBom a owl:ObjectProperty ;
+    rdfs:label "imports BOM"@en ;
+    IAO:0000115 "Imported BOM via dependencyManagement scope=import (Maven BOM import)."@en ;
+    rdfs:comment "BOM imported by this POM"@en ;
+    rdfs:domain maven:POM ;
+    rdfs:isDefinedBy maven: ;
+    rdfs:range pkg:PackageEntity .
+
+maven:managesDependency a owl:ObjectProperty ;
+    rdfs:label "manages dependency"@en ;
+    IAO:0000115 "Entry in dependencyManagement (or BOM contribution) managed by this POM."@en ;
+    rdfs:comment "Managed dependency entry of this POM"@en ;
+    rdfs:domain maven:POM ;
+    rdfs:isDefinedBy maven: ;
+    rdfs:range pkg:Dependency .
+
+maven:hasProfile a owl:ObjectProperty ;
+    rdfs:label "has profile"@en ;
+    IAO:0000115 "Maven build profile defined by this POM."@en ;
+    rdfs:comment "Profile of this POM"@en ;
+    rdfs:domain maven:POM ;
+    rdfs:isDefinedBy maven: ;
+    rdfs:range maven:Profile .
+
+maven:Profile a owl:Class ;
+    rdfs:label "Maven profile"@en ;
+    IAO:0000115 "A Maven build profile (e.g. activated by JDK or property)."@en ;
+    rdfs:comment "Maven build profile"@en ;
+    rdfs:isDefinedBy maven: .
+
+maven:profileId a owl:DatatypeProperty ;
+    rdfs:label "profile id"@en ;
+    IAO:0000115 "Id of the Maven profile."@en ;
+    rdfs:comment "Profile id"@en ;
+    rdfs:domain maven:Profile ;
+    rdfs:isDefinedBy maven: ;
+    rdfs:range xsd:string .
+
+maven:hasModule a owl:ObjectProperty ;
+    rdfs:label "has module"@en ;
+    IAO:0000115 "Module (subproject) aggregated by this POM (parent with <modules>)."@en ;
+    rdfs:comment "Module of this POM"@en ;
+    rdfs:domain maven:POM ;
+    rdfs:isDefinedBy maven: ;
+    rdfs:range maven:POM .
+
+maven:type a owl:DatatypeProperty ;
+    rdfs:label "type"@en ;
+    IAO:0000115 "Maven dependency type (jar, war, pom, test-jar etc.). Distinct from packaging."@en ;
+    rdfs:comment "Maven dependency type"@en ;
+    rdfs:domain pkg:Dependency ;
+    rdfs:isDefinedBy maven: ;
+    rdfs:range xsd:string .
+
+maven:declarationOrder a owl:DatatypeProperty ;
+    rdfs:label "declaration order"@en ;
+    IAO:0000115 "The one-based position of a dependency declaration in the declaring package's dependency list or the POM's dependencyManagement list. Retain the order of the complete effective list when diagnosing an equal-depth Maven mediation decision."@en ;
+    rdfs:domain pkg:Dependency ;
+    rdfs:isDefinedBy maven: ;
+    rdfs:range xsd:integer .
+
+maven:dependencyClassifier a owl:DatatypeProperty ;
+    rdfs:label "dependency classifier"@en ;
+    IAO:0000115 "Dependency-level classifier (sources, javadoc, etc.) on a Dependency, distinct from artifact classifier."@en ;
+    rdfs:comment "Classifier on a dependency"@en ;
+    rdfs:domain pkg:Dependency ;
+    rdfs:isDefinedBy maven: ;
+    rdfs:range xsd:string .
+
+maven:describedByPOM a owl:ObjectProperty ;
+    rdfs:label "described by POM"@en ;
+    IAO:0000115 "Package is described by this POM."@en ;
+    rdfs:comment "POM describing this package"@en ;
+    rdfs:domain pkg:Package ;
+    rdfs:isDefinedBy maven: ;
+    rdfs:range maven:POM .
 
 maven: a owl:Ontology ;
     rdfs:isDefinedBy maven: ;
@@ -172,7 +263,7 @@ maven: a owl:Ontology ;
     dcterms:license <https://creativecommons.org/publicdomain/zero/1.0/> ;
     rdfs:comment "Ontology for representing Maven artifacts and the Java/JVM ecosystem"@en ;
     owl:imports pkg: ;
-    dcterms:modified "2026-08-22"^^xsd:date ;
+    dcterms:modified "2026-12-02"^^xsd:date ;
 
     owl:priorVersion <https://purl.org/packagegraph/ontology/maven/0.12.0> ;
 

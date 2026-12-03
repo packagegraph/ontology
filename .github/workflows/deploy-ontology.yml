@@ -42,6 +42,11 @@ jobs:
           python -m pip install rdflib pyshacl owlrl packageurl-python==0.17.6
       - name: Verify version consistency
         run: make check-version
+      - name: Check the Jackson vulnerability-impact evidence
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends maven rpm
+          make test-jackson-impact
       # make deploy builds the local site; only the deploy job publishes it.
       - name: Validate ontology and build documentation
         run: make deploy

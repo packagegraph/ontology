@@ -39,17 +39,16 @@ PURL_BASE="https://purl.org/packagegraph"
 TARGET_BASE="https://packagegraph.github.io/ontology/downloads"
 GENERATED=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
-CHECK_MODE=false
 if [[ "${1:-}" == "--check" ]]; then
-    CHECK_MODE=true
+    exec python3 "$SCRIPT_DIR/check_purl_redirects.py"
 fi
 
 # Build mappings array by scanning TTL files for ontology declarations
 mappings=""
 first=true
 
-# Root domain redirect (packagegraph.github.io homepage)
-mappings="$mappings{\"purl_path\":\"$PURL_DOMAIN\",\"purl_url\":\"$PURL_BASE\",\"target_url\":\"https://packagegraph.github.io/\",\"namespace_uri\":null,\"ttl_file\":null,\"type\":\"302\"}"
+# The domain and ontology landing-page PURLs both serve the documentation index.
+mappings="$mappings{\"purl_path\":\"$PURL_DOMAIN\",\"purl_url\":\"$PURL_BASE\",\"target_url\":\"https://packagegraph.github.io/ontology/\",\"namespace_uri\":null,\"ttl_file\":null,\"type\":\"302\"}"
 first=false
 
 # Ontology landing page (human-readable documentation entry point)
@@ -100,57 +99,7 @@ for ttl_file in "$ONTOLOGY_DIR"/core/*.ttl "$ONTOLOGY_DIR"/extensions/*/*.ttl "$
     mappings="$mappings{\"purl_path\":\"$purl_path\",\"purl_url\":\"$purl_url\",\"target_url\":\"$target_url\",\"namespace_uri\":\"$ns_uri\",\"ttl_file\":\"$filename\",\"type\":\"302\"}"
 done
 
-if [[ "$CHECK_MODE" == "true" ]]; then
-    # Validate each PURL redirect is live
-    echo "Checking PURL redirects..."
-    errors=0
-    total=0
-
-    for ttl_file in "$ONTOLOGY_DIR"/core/*.ttl "$ONTOLOGY_DIR"/extensions/*/*.ttl "$ONTOLOGY_DIR"/ecosystems/*/*.ttl; do
-        # Skip .shacl.ttl and .examples.ttl files
-        [[ "$ttl_file" == *.shacl.ttl ]] && continue
-        [[ "$ttl_file" == *.examples.ttl ]] && continue
-        [[ ! -f "$ttl_file" ]] && continue
-        filename=$(basename "$ttl_file")
-        ns_uri=$(grep -oE 'https://purl\.org/packagegraph/ontology/[^#]+#' "$ttl_file" | head -1 || true)
-        [[ -z "$ns_uri" ]] && continue
-
-        module=$(echo "$ns_uri" | sed 's|.*ontology/||; s|#$||')
-        purl_url="$PURL_BASE/ontology/$module"
-        expected_target="$TARGET_BASE/$filename"
-        total=$((total + 1))
-
-        # Check redirect with curl
-        status=$(curl -s -o /dev/null -w "%{http_code}" -L --max-redirs 0 "$purl_url" 2>/dev/null || echo "000")
-        location=$(curl -s -o /dev/null -w "%{redirect_url}" -L --max-redirs 0 "$purl_url" 2>/dev/null || echo "")
-
-        if [[ "$status" == "302" ]] || [[ "$status" == "301" ]]; then
-            if echo "$location" | grep -q "$filename"; then
-                echo "  ✓ $module → $filename"
-            else
-                echo "  ✗ $module → redirects to $location (expected $expected_target)"
-                errors=$((errors + 1))
-            fi
-        else
-            echo "  ✗ $module → HTTP $status (expected 301/302). Register at: https://purl.org/admin/domain/packagegraph"
-            echo "    Name: $PURL_DOMAIN/ontology/$module"
-            echo "    Target: $expected_target"
-            errors=$((errors + 1))
-        fi
-    done
-
-    echo ""
-    echo "$((total - errors))/$total PURL redirects OK"
-    if [[ "$errors" -gt 0 ]]; then
-        echo ""
-        echo "To register missing PURLs:"
-        echo "  1. Go to https://purl.org/admin/domain/packagegraph"
-        echo "  2. Add each missing redirect with type '302'"
-        exit 1
-    fi
-else
-    # Output JSON
-    cat <<EOF
+cat <<EOF
 {
   "purl_domain": "$PURL_DOMAIN",
   "purl_base": "$PURL_BASE",
@@ -161,4 +110,3 @@ else
   ]
 }
 EOF
-fi

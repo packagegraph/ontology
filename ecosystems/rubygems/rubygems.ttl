@@ -25,8 +25,8 @@ rubygems:developmentDependency a owl:ObjectProperty ;
     IAO:0000115 "A development dependency required only for gem development and testing, not for runtime use."@en ;
     rdfs:domain rubygems:Gem ;
     rdfs:isDefinedBy rubygems: ;
-    rdfs:range rubygems:Gem ;
-    rdfs:subPropertyOf pkg:dependsOn .
+    rdfs:range pkg:PackageEntity ;
+    rdfs:subPropertyOf pkg:dependencyRelation .
 
 rubygems:downloads a owl:DatatypeProperty ;
     rdfs:label "downloads"@en ;
@@ -103,7 +103,7 @@ rubygems:runtimeDependency a owl:ObjectProperty ;
     IAO:0000115 "A runtime dependency required when the gem is used."@en ;
     rdfs:domain rubygems:Gem ;
     rdfs:isDefinedBy rubygems: ;
-    rdfs:range rubygems:Gem ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:dependsOn .
 
 rubygems:sha256 a owl:DatatypeProperty ;

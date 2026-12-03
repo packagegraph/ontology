@@ -54,7 +54,7 @@ pypi:extraDependsOn a owl:ObjectProperty ;
     IAO:0000115 "A dependency required when a specific extra (optional feature group) is installed. Extras are optional — the base package works without them."@en ;
     rdfs:domain pypi:Extra ;
     rdfs:isDefinedBy pypi: ;
-    rdfs:range pypi:PythonPackage ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:suggests .
 
 pypi:extraName a owl:DatatypeProperty ;

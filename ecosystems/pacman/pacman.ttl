@@ -114,7 +114,7 @@ pacman:checkdepends a owl:ObjectProperty ;
     rdfs:comment "Test-time dependency"@en ;
     rdfs:domain pacman:PKGBUILD ;
     rdfs:isDefinedBy pacman: ;
-    rdfs:range pacman:PacmanPackage .
+    rdfs:range pkg:PackageEntity .
 
 pacman:community a pacman:PacmanRepository ;
     rdfs:label "community"@en ;
@@ -211,7 +211,7 @@ pacman:makedepends a owl:ObjectProperty ;
     rdfs:comment "Build-time dependency"@en ;
     rdfs:domain pacman:PKGBUILD ;
     rdfs:isDefinedBy pacman: ;
-    rdfs:range pacman:PacmanPackage ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:buildDependsOn .
 
 pacman:md5sums a owl:DatatypeProperty ;
@@ -244,7 +244,7 @@ pacman:optdepends a owl:ObjectProperty ;
     rdfs:comment "Optional dependency"@en ;
     rdfs:domain pacman:PacmanPackage ;
     rdfs:isDefinedBy pacman: ;
-    rdfs:range pacman:PacmanPackage .
+    rdfs:range pkg:PackageEntity .
 
 pacman:options a owl:DatatypeProperty ;
     rdfs:label "options"@en ;

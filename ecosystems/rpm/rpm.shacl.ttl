@@ -2,6 +2,13 @@
 @prefix sh: <http://www.w3.org/ns/shacl#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
+rpm:VersionComponentsShape a sh:NodeShape ;
+    sh:targetSubjectsOf rpm:epoch, rpm:release ;
+    sh:property [ sh:path rpm:epoch ; sh:maxCount 1 ;
+            sh:message "An RPM version has at most one epoch."@en ],
+        [ sh:path rpm:release ; sh:maxCount 1 ;
+            sh:message "Distinct RPM releases need distinct version resources."@en ] .
+
 rpm:PatchShape a sh:NodeShape ;
     sh:property [ sh:datatype xsd:string ;
             sh:maxCount 1 ;

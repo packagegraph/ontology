@@ -53,8 +53,8 @@ conda:hostDependsOn a owl:ObjectProperty ;
     IAO:0000115 "A host dependency needed during build for the target platform (cross-compilation)."@en ;
     rdfs:domain conda:CondaPackage ;
     rdfs:isDefinedBy conda: ;
-    rdfs:range conda:CondaPackage ;
-    rdfs:subPropertyOf pkg:buildDependsOn .
+    rdfs:range pkg:PackageEntity ;
+    rdfs:subPropertyOf pkg:dependencyRelation .
 
 conda:inChannel a owl:ObjectProperty ;
     rdfs:label "in channel"@en ;
@@ -89,7 +89,7 @@ conda:runDependsOn a owl:ObjectProperty ;
     IAO:0000115 "A runtime dependency required when the package is installed."@en ;
     rdfs:domain conda:CondaPackage ;
     rdfs:isDefinedBy conda: ;
-    rdfs:range conda:CondaPackage ;
+    rdfs:range pkg:PackageEntity ;
     rdfs:subPropertyOf pkg:dependsOn .
 
 conda:sha256 a owl:DatatypeProperty ;

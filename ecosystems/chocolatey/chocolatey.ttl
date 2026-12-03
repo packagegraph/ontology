@@ -65,9 +65,7 @@ choco:checksumType a owl:DatatypeProperty ;
 choco:community a choco:ChocolateyRepository ;
     rdfs:label "Chocolatey Community Repository"@en ;
     rdfs:comment "The main community repository for Chocolatey packages"@en ;
-    pkg:hasVersion [ a pkg:Version ;
-            pkg:versionString "v2" ] ;
-    pkg:homepage "https://community.chocolatey.org/" .
+    dcterms:version "2" .
 
 choco:copyright a owl:DatatypeProperty ;
     rdfs:label "copyright"@en ;

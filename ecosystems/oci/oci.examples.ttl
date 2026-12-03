@@ -1,0 +1,75 @@
+@prefix oci: <https://purl.org/packagegraph/ontology/oci#> .
+@prefix pkg: <https://purl.org/packagegraph/ontology/core#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Multi-arch index -> manifest -> layers, base image FROM, inventory
+_:idx a oci:ImageIndex ;
+    rdfs:label "example image index" ;
+    oci:hasManifest _:manifestA .
+
+_:manifestA a oci:ImageManifest ;
+    rdfs:label "ubi-minimal derived app image" ;
+    oci:imageDigest "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" ;
+    oci:platformOs "linux" ;
+    oci:platformArch "amd64" ;
+    oci:ociPurl "pkg:oci/example/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"^^xsd:anyURI ;
+    oci:hasLayerDescriptor
+        [ a oci:LayerDescriptor ; oci:descriptorIndex 0 ; oci:descriptorLayer _:layer0 ],
+        [ a oci:LayerDescriptor ; oci:descriptorIndex 1 ; oci:descriptorLayer _:layer1 ] ;
+    oci:hasLayer _:layer0, _:layer1 ;
+    oci:derivedFromImage _:baseManifest ;
+    oci:installedPackage _:rpmPkg ;
+    oci:containsFile _:appJar .
+
+_:baseManifest a oci:ImageManifest ;
+    rdfs:label "ubi9/ubi-minimal base" ;
+    oci:hasLayerDescriptor [ a oci:LayerDescriptor ; oci:descriptorIndex 0 ; oci:descriptorLayer _:layer0 ] ;
+    oci:imageDigest "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" .
+
+_:layer0 a oci:ImageLayer ;
+    oci:diffId "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" ;
+    oci:compressedDigest "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd" ;
+    oci:layerMediaType "application/vnd.oci.image.layer.v1.tar+gzip" .
+
+_:layer1 a oci:ImageLayer ;
+    oci:diffId "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" ;
+    oci:compressedDigest "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" ;
+    oci:whiteoutFor ".wh.old-lib.so" .
+
+_:rpmPkg a pkg:Package ;
+    pkg:packageName "example-lib" ;
+    pkg:hasVersion _:rpmVer .
+
+_:rpmVer a pkg:Version ;
+    pkg:versionString "1.0-1" .
+
+_:appJar a pkg:InstalledFile ;
+    pkg:installedFilePath "/app/lib/example-1.0.jar" ;
+    pkg:materializesPackage _:rpmPkg .
+
+_:untrackedJar a pkg:InstalledFile ;
+    pkg:installedFilePath "/app/app.jar" ;
+    pkg:fileSubpath "BOOT-INF/lib/jackson-databind-2.15.3.jar" .
+
+_:manifestA oci:containsFile _:untrackedJar .
+
+_:scan a pkg:DataSnapshot ;
+    rdfs:label "example image scan" ;
+    pkg:snapshotSource "example inventory collector" ;
+    pkg:snapshotTimestamp "2026-12-02T10:00:00Z"^^xsd:dateTime .
+
+[] a oci:InventoryObservation ;
+    oci:inventoryManifest _:manifestA ; oci:inventorySnapshot _:scan ;
+    oci:inventoryMethod "inventory/1" ; oci:inventoryScope oci:scope-os-packages ;
+    oci:inventoryComplete true ; oci:observedPackage _:rpmPkg .
+
+[] a oci:InventoryObservation ;
+    oci:inventoryManifest _:manifestA ; oci:inventorySnapshot _:scan ;
+    oci:inventoryMethod "inventory/1" ; oci:inventoryScope oci:scope-merged-files ;
+    oci:inventoryComplete false ; oci:observedFile _:appJar .
+
+[] a oci:InventoryObservation ;
+    oci:inventoryManifest _:manifestA ; oci:inventorySnapshot _:scan ;
+    oci:inventoryMethod "inventory/1" ; oci:inventoryScope oci:scope-nested-archives ;
+    oci:inventoryComplete false ; oci:observedFile _:untrackedJar .

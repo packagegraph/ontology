@@ -3,9 +3,9 @@
 [![Version](https://img.shields.io/github/v/release/packagegraph/ontology?label=version)](https://github.com/packagegraph/ontology/releases/latest)
 [![License: CC0-1.0](https://img.shields.io/badge/license-CC0--1.0-blue)](https://creativecommons.org/publicdomain/zero/1.0/)
 
-**Status:** ✅ OWL 2 DL | ✅ OntoClean Compliant | ✅ 36/36 Modules SHACL Valid | ✅ OWL 2 RL Reasoning Verified
+The repository validates the module examples with SHACL and tests selected entailments with OWL 2 RL. Known-answer fixtures exercise the published impact queries. [Validation targets](Makefile) · [Competency questions](docs/competency-questions.md)
 
-A rigorous OWL 2 ontology for cross-distribution package analysis and software supply chain research.
+An OWL 2 ontology for cross-distribution package analysis and software supply chain research.
 
 ---
 
@@ -14,7 +14,7 @@ A rigorous OWL 2 ontology for cross-distribution package analysis and software s
 PackageGraph is an **analytical ontology** designed for research queries that SBOM formats (SPDX, CycloneDX) cannot answer:
 
 - **Cross-distribution analysis:** Which packages exist in both Fedora and Debian under different names? How do their dependency trees differ?
-- **Vulnerability impact modeling:** Which packages are affected by CVE-X across all distributions, accounting for backported patches?
+- **Vulnerability impact modeling:** Which observed builds match a published range, and which exact builds has a vendor assessed as affected or fixed?
 - **Provenance tracing:** What is the complete build chain from upstream commit → source package → binary → installed files?
 - **Longitudinal studies:** How has the dependency closure of openssl evolved across 10 Fedora releases?
 
@@ -30,6 +30,7 @@ PackageGraph is an **analytical ontology** designed for research queries that SB
 # Validate all ontology modules
 make lint                  # Parse all .ttl files
 make validate-all          # Run SHACL validation on all modules
+make test-cq               # Run documented queries and impact regression fixtures
 
 # Statistics
 make stats                 # Show triple counts per module
@@ -184,7 +185,7 @@ For v0.9.0 and earlier, see [CHANGELOG.md](CHANGELOG.md) for full release notes.
 
 | Module | Namespace | Description |
 |--------|-----------|-------------|
-| **security** | `sec#` | CVE vulnerabilities, OSV ranges, CVSS/EPSS scores, security advisories, patch provenance |
+| **security** | `sec#` | Vulnerabilities and advisories, version-range matches, attributed product assessments, impact counts, CVSS and EPSS |
 | **vcs** | `vcs#` | Git repositories, commits, branches, tags, pull requests, contributor activity |
 | **slsa** | `slsa#` | Build provenance attestations, SLSA levels, builder identity |
 | **metrics** | `met#` | Code analysis — lines of code, cyclomatic complexity, language breakdowns |
@@ -197,7 +198,7 @@ For v0.9.0 and earlier, see [CHANGELOG.md](CHANGELOG.md) for full release notes.
 
 ### Semantic Web Best Practices
 
-- **OWL 2 DL decidability** — no OWL Full violations, SROIQ-compliant reasoning
+- **Reasoning evidence** includes automated OWL 2 RL entailment checks and a historical HermiT classification of v0.6.0. [Versioned reasoning report](docs/reports/2026-04-20-evaluation-comparison.md#formal-reasoning-verification)
 - **OntoClean methodology** — rigid/anti-rigid distinction (Person vs Maintainer roles)
 - **IAO:0000115 definitions** — every class and property has formal OBO Foundry definitions
 - **@en language tags** on all schema elements — internationalization support
@@ -209,15 +210,15 @@ For v0.9.0 and earlier, see [CHANGELOG.md](CHANGELOG.md) for full release notes.
 
 - **PackageIdentity** class — version-agnostic identity enables cross-distribution queries
 - **29 specialized ecosystem modules** — captures ecosystem-specific semantics (RPM epochs, Debian sections, npm scopes)
-- **Dependency dual-model** — reified (with version constraints) + shortcut (for graph traversal)
+- **Dependency declarations and resolutions** preserve version constraints on declarations and selected, scope-qualified edges for each resolved root.
 - **Properties-as-taxonomy** — dependencyType values are property URIs (pkg:buildDependsOn, pkg:recommends, etc.)
 
 ### Vulnerability & Security
 
-- **OSV-aligned model** — AffectedRange with SEMVER/ECOSYSTEM/GIT events (introduced/fixed)
+- **Advisory ranges** support explicit bounds, individual affected versions and OSV range events. Evaluators publish their comparator, snapshot and source with a positive match.
 - **CVSS reification** — supports multiple CVSS versions (2.0, 3.0, 3.1, 4.0) per vulnerability
 - **Patch provenance** — PatchActivity links vulnerabilities through build chains
-- **CVE + GHSA support** — not all vulnerabilities have CVEs
+- **Vulnerability identifiers** include CVE, GHSA and other OSV identifiers and aliases.
 
 ### Validation & Quality
 
@@ -305,20 +306,25 @@ SELECT ?fedoraName ?debianName ?identity WHERE {
 
 ### 2. Vulnerability Impact Analysis
 
-**Query:** Which packages across all distributions are affected by CVE-2024-1234 with version ranges?
+For Jackson Databind, GitLab's published interval includes `2.13.4.1`. Its advisory also says that release contains the security fix and identifies `2.13.4.2` as the upgrade that corrects a Gradle build issue. A `sec:RangeMatch` records the comparator's positive result for a concrete release against one source interval. A `sec:AttributedAssessment` records an issuer's disposition for a specific product and, when supplied, a particular copy inside it. Follow `prov:wasDerivedFrom` to each supporting record. [GitLab advisory](https://advisories.gitlab.com/maven/com.fasterxml.jackson.core/jackson-databind/CVE-2022-42003/) · [Product dispositions](docs/competency-questions.md#cq-sec-09-attributed-product-dispositions)
 
-Uses the OSV-aligned model (AffectedRange, RangeEvent) to provide precise version-specific vulnerability data, not just package-name matching.
+Both qualified claims pin a package to one version resource, which can carry the native release and epoch. For an advisory keyed by name and ecosystem, corroborate both against the concrete package. Maven identifies the artifact by group and artifact ID. For ecosystems that normalize names, the evaluator can record the comparison key with `sec:normalizedPackageName` and retain the original spelling on the source range.
+
+| Inventory question | Evidence used to answer it |
+| --- | --- |
+| Which Maven applications selected the release? | Find the concrete target among the edges of one root's `pkg:ScopedDependencyResolution`, after mediation and exclusions, with effective scope `compile` or `runtime`. A negative result for an exact dependency requires a complete runtime run and its captured output. [CQ-MVN-11](docs/competency-questions.md#cq-mvn-11-presence-of-an-exact-release-in-a-maven-runtime-classpath) · [CQ-MVN-09](docs/competency-questions.md#cq-mvn-09-resolved-runtime-range-matches) · [Advisories with or without CVE IDs](docs/competency-questions.md#cq-mvn-10-all-reported-vulnerabilities-for-a-maven-artifact) |
+| Which installed RPM builds warrant investigation? | Join a platform manifest's observed RPMs to versioned `pkg:QualifiedPackageCorrespondence` claims. A `provides` claim identifies the advertised capability. A `bundles` claim identifies the reported bundled component. Look up the vendor disposition for that exact RPM and vulnerability to account for backports. [CQ-SEC-13](docs/competency-questions.md#cq-sec-13-installed-rpms-with-an-upstream-packaging-claim) |
+| Which images have a surviving copy? | Follow `oci:InventoryObservation` to an `oci:observedFile` in the merged filesystem or a nested archive. Its path and `pkg:materializesPackage` identify the occurrence and concrete release in a digest-addressed platform manifest. Each private copy can carry its own assessment. [CQ-SEC-11](docs/competency-questions.md#cq-sec-11-surviving-file-witnesses-in-images) |
+
+A layer blob can occur more than once or in several images. Each `oci:LayerDescriptor` records one position in one manifest. Collectors apply that ordered stack, including whiteouts and later replacements, before publishing a final-file observation.
+
+A partial inventory can establish presence. To conclude that an image contains no affected component, establish complete enumeration of every relevant scope for the same manifest and snapshot, then resolve the identity, version and disposition of every relevant candidate. The OS package database, merged files and nested archives have separate coverage records. For a candidate JAR at one normalized Linux path, complete merged-file enumeration by the specified method can establish absence of that directory entry. [CQ-SEC-14](docs/competency-questions.md#cq-sec-14-presence-of-a-candidate-jar-at-a-final-path) · [CQ-SEC-12](docs/competency-questions.md#cq-sec-12-inventory-coverage-by-manifest-and-scope)
 
 ### 3. Dependency Blast Radius
 
-**Query:** What is the transitive dependency closure for openssl in Fedora 43?
+Each `sec:BlastRadiusMeasurement` gives a count for one vulnerability, identifies the population and counting unit, and records the snapshot, computation time, dependency scope and versioned inclusion rule. For example, a population of application releases with a resolved runtime match and a population of image manifests containing an identified file answer different questions. An explicit `sec:unresolvedCount` reports how many additional units could not be decided. An omitted value means that number is unknown. [CQ-SEC-10](docs/competency-questions.md#cq-sec-10-reproducible-impact-counts)
 
-```sparql
-?package pkg:packageName "openssl" ;
-         pkg:directlyDependsOn+ ?dep .
-```
-
-Property path traversal using the materialized shortcut properties.
+When upgrading a materialized graph, rebuild inferred dependency triples from the original assertions. `pkg:directlyDependsOn` projects declaration targets, including test and build dependencies. The broader `pkg:dependencyRelation` covers these relations, while `pkg:dependsOn` expresses an operational requirement. Preserve historical scalar `sec:blastRadius` values and basic assessments as reported. Publish a qualified record alongside the original when source evidence supplies all the required context. [Migration notes](CHANGELOG.md#unreleased)
 
 ### 4. Provenance Chain Tracing
 
@@ -381,8 +387,9 @@ PackageGraph uses a **two-tier addressing** pattern:
 Run the full validation suite:
 
 ```bash
-make lint          # Parse all .ttl files → All 77 files valid
-make validate-all  # SHACL validation → 35/35 modules SHACL OK
+make lint          # Parse all Turtle files
+make validate-all  # Validate module examples against their SHACL shapes
+make test-cq       # Check query answers, coverage, claim provenance and inference regressions
 ```
 
 Per-module validation:

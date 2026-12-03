@@ -1,3 +1,4 @@
+@prefix pkg: <https://purl.org/packagegraph/ontology/core#> .
 @prefix maven: <https://purl.org/packagegraph/ontology/maven#> .
 @prefix sh: <http://www.w3.org/ns/shacl#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
@@ -28,3 +29,63 @@ maven:DependencyExclusionShape a sh:NodeShape ;
             sh:path maven:excludedArtifactId ] ;
     sh:targetClass maven:DependencyExclusion .
 
+
+maven:POMShape a sh:NodeShape ;
+    sh:property [ sh:class maven:Profile ; sh:message "hasProfile must be a Profile."@en ; sh:path maven:hasProfile ],
+        [ sh:class pkg:PackageEntity ; sh:message "hasParent must be a PackageEntity."@en ; sh:path maven:hasParent ],
+        [ sh:class pkg:PackageEntity ; sh:message "importsBom must be a PackageEntity."@en ; sh:path maven:importsBom ] ;
+    sh:targetClass maven:POM .
+
+maven:ProfileShape a sh:NodeShape ;
+    sh:property [ sh:datatype xsd:string ; sh:maxCount 1 ; sh:message "profileId must be at most one."@en ; sh:path maven:profileId ] ;
+    sh:targetClass maven:Profile .
+
+maven:DeclarationOrderShape a sh:NodeShape ;
+    sh:targetSubjectsOf maven:declarationOrder ;
+    sh:property [ sh:path maven:declarationOrder ; sh:datatype xsd:integer ;
+            sh:minInclusive 1 ; sh:maxCount 1 ;
+            sh:message "A Maven declaration has at most one one-based position."@en ] .
+
+maven:DependencyListOrderShape a sh:NodeShape ;
+    sh:targetSubjectsOf pkg:hasDependency, maven:managesDependency ;
+    sh:sparql [
+        sh:message "Two declarations in the same dependency list have the same position."@en ;
+        sh:select """
+            PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+            PREFIX maven: <https://purl.org/packagegraph/ontology/maven#>
+            SELECT DISTINCT $this WHERE {
+                $this ?list ?first, ?other .
+                FILTER (?list IN (pkg:hasDependency, maven:managesDependency) && ?first != ?other)
+                ?first maven:declarationOrder ?i . ?other maven:declarationOrder ?j .
+                FILTER (?i = ?j)
+            }"""
+    ] .
+
+maven:EffectiveScopeShape a sh:NodeShape ;
+    sh:targetClass pkg:ScopedDependencyResolution ;
+    sh:targetSubjectsOf pkg:resolutionScope, pkg:resolutionComplete ;
+    sh:sparql [
+        sh:message "A selected Maven artifact has a compile, runtime, provided, test, system or unknown effective scope."@en ;
+        sh:select """
+            PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+            PREFIX maven: <https://purl.org/packagegraph/ontology/maven#>
+            PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+            SELECT $this ?value WHERE {
+                $this pkg:resolvedForRoot/a/rdfs:subClassOf* maven:MavenArtifact .
+                $this pkg:hasResolvedEdge/pkg:effectiveScope ?value .
+                FILTER (?value NOT IN ("compile", "runtime", "provided", "test", "system", "unknown"))
+            }"""
+    ], [
+        sh:message "Maven runtime-classpath edges have effective compile or runtime scope. Unknown scope is allowed only when completeness is partial or unspecified."@en ;
+        sh:select """
+            PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+            PREFIX maven: <https://purl.org/packagegraph/ontology/maven#>
+            SELECT $this ?value WHERE {
+                $this pkg:resolutionScope maven:RuntimeClasspath ; pkg:hasResolvedEdge ?value .
+                ?value pkg:effectiveScope ?scope .
+                FILTER (?scope NOT IN ("compile", "runtime", "unknown") ||
+                    (?scope = "unknown" && EXISTS {
+                        $this pkg:resolutionComplete ?complete . FILTER (?complete = true)
+                    }))
+            }"""
+    ] .

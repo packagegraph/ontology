@@ -120,6 +120,46 @@ sec:advtype-usa a skos:Concept ;
     skos:inScheme sec:AdvisoryTypeScheme ;
     skos:prefLabel "USA" .
 
+sec:advtype-ghsa a skos:Concept ;
+    skos:definition "GitHub Security Advisory." ;
+    skos:inScheme sec:AdvisoryTypeScheme ;
+    skos:prefLabel "GHSA" .
+
+sec:advtype-gms a skos:Concept ;
+    skos:definition "GitLab Managed Security (GMS) advisory." ;
+    skos:inScheme sec:AdvisoryTypeScheme ;
+    skos:prefLabel "GMS" .
+
+sec:advtype-fedora a skos:Concept ;
+    skos:definition "Fedora Security Advisory (FEDORA)." ;
+    skos:inScheme sec:AdvisoryTypeScheme ;
+    skos:prefLabel "FEDORA" .
+
+sec:advtype-alsa a skos:Concept ;
+    skos:definition "AlmaLinux Security Advisory (ALSA)." ;
+    skos:inScheme sec:AdvisoryTypeScheme ;
+    skos:prefLabel "ALSA" .
+
+sec:advtype-rlsa a skos:Concept ;
+    skos:definition "Rocky Linux Security Advisory (RLSA)." ;
+    skos:inScheme sec:AdvisoryTypeScheme ;
+    skos:prefLabel "RLSA" .
+
+sec:advtype-usn a skos:Concept ;
+    skos:definition "Ubuntu Security Notice (USN)." ;
+    skos:inScheme sec:AdvisoryTypeScheme ;
+    skos:prefLabel "USN" .
+
+sec:advtype-csaf a skos:Concept ;
+    skos:definition "OASIS CSAF security advisory." ;
+    skos:inScheme sec:AdvisoryTypeScheme ;
+    skos:prefLabel "CSAF" .
+
+sec:advtype-osv a skos:Concept ;
+    skos:definition "Open Source Vulnerability (OSV) generic advisory." ;
+    skos:inScheme sec:AdvisoryTypeScheme ;
+    skos:prefLabel "OSV" .
+
 sec:sev-critical a skos:Concept ;
     skos:definition "CVSS 9.0-10.0. Immediate exploitation risk, full system compromise." ;
     skos:inScheme sec:SeverityScheme ;
@@ -182,6 +222,11 @@ sec:event-last-affected a skos:Concept ;
     skos:inScheme sec:EventTypeScheme ;
     skos:prefLabel "last_affected" .
 
+sec:event-limit a skos:Concept ;
+    skos:definition "OSV limit — exclusive upper bound for range evaluation." ;
+    skos:inScheme sec:EventTypeScheme ;
+    skos:prefLabel "limit" .
+
 sec:range-ecosystem a skos:Concept ;
     skos:definition "Ecosystem-specific versioning scheme (e.g., deb, rpm version comparison)." ;
     skos:inScheme sec:RangeTypeScheme ;
@@ -223,10 +268,18 @@ pkg:ChecksumAlgorithmScheme a skos:ConceptScheme ;
 sec:AdvisoryTypeScheme a skos:ConceptScheme ;
     rdfs:label "Security Advisory Types"@en ;
     dcterms:description "Classification of vendor security advisory formats" ;
-    skos:hasTopConcept sec:advtype-dsa,
+    skos:hasTopConcept sec:advtype-alsa,
+        sec:advtype-csaf,
+        sec:advtype-dsa,
+        sec:advtype-fedora,
+        sec:advtype-ghsa,
         sec:advtype-glsa,
+        sec:advtype-gms,
+        sec:advtype-osv,
         sec:advtype-rhsa,
-        sec:advtype-usa .
+        sec:advtype-rlsa,
+        sec:advtype-usa,
+        sec:advtype-usn .
 
 sec:AdvisoryCategoryScheme a skos:ConceptScheme ;
     rdfs:label "Advisory Category"@en ;
@@ -240,7 +293,8 @@ sec:EventTypeScheme a skos:ConceptScheme ;
     dcterms:description "OSV-aligned event types marking when a vulnerability was introduced, fixed, or last affected" ;
     skos:hasTopConcept sec:event-fixed,
         sec:event-introduced,
-        sec:event-last-affected .
+        sec:event-last-affected,
+        sec:event-limit .
 
 sec:RangeTypeScheme a skos:ConceptScheme ;
     rdfs:label "Affected Range Versioning Schemes"@en ;
@@ -248,6 +302,98 @@ sec:RangeTypeScheme a skos:ConceptScheme ;
     skos:hasTopConcept sec:range-ecosystem,
         sec:range-git,
         sec:range-semver .
+
+sec:status-affected a skos:Concept ;
+    skos:definition "Subject is affected by the vulnerability." ;
+    skos:inScheme sec:AssessmentStatusScheme ;
+    skos:prefLabel "affected" .
+
+sec:status-not-affected a skos:Concept ;
+    skos:definition "Subject is not affected (VEX justification required)." ;
+    skos:inScheme sec:AssessmentStatusScheme ;
+    skos:prefLabel "not_affected" .
+
+sec:status-fixed a skos:Concept ;
+    skos:definition "Subject was affected but is now fixed." ;
+    skos:inScheme sec:AssessmentStatusScheme ;
+    skos:prefLabel "fixed" .
+
+sec:status-under-investigation a skos:Concept ;
+    skos:definition "Investigation ongoing; status unknown." ;
+    skos:inScheme sec:AssessmentStatusScheme ;
+    skos:prefLabel "under_investigation" .
+
+sec:status-unknown a skos:Concept ;
+    skos:definition "Status is unknown." ;
+    skos:inScheme sec:AssessmentStatusScheme ;
+    skos:prefLabel "unknown" .
+
+sec:just-vulnerable-code-not-present a skos:Concept ;
+    skos:definition "Vulnerable code is not present." ;
+    skos:inScheme sec:AssessmentJustificationScheme ;
+    skos:prefLabel "vulnerable_code_not_present" .
+
+sec:just-component-not-present a skos:Concept ;
+    skos:definition "The affected component is not present." ;
+    skos:inScheme sec:AssessmentJustificationScheme ;
+    skos:prefLabel "component_not_present" .
+
+sec:just-vulnerable-code-not-in-execute-path a skos:Concept ;
+    skos:definition "The product's execution paths cannot reach the vulnerable code." ;
+    skos:inScheme sec:AssessmentJustificationScheme ;
+    skos:prefLabel "vulnerable_code_not_in_execute_path" .
+
+sec:just-vulnerable-code-cannot-be-controlled-by-adversary a skos:Concept ;
+    skos:definition "An adversary cannot control the vulnerable code as used in this product." ;
+    skos:inScheme sec:AssessmentJustificationScheme ;
+    skos:prefLabel "vulnerable_code_cannot_be_controlled_by_adversary" .
+
+sec:just-inline-mitigations-already-exist a skos:Concept ;
+    skos:definition "Inline mitigations already exist." ;
+    skos:inScheme sec:AssessmentJustificationScheme ;
+    skos:prefLabel "inline_mitigations_already_exist" .
+
+sec:exposure-direct a skos:Concept ;
+    skos:definition "Direct dependency/exposure." ;
+    skos:inScheme sec:ExposureKindScheme ;
+    skos:prefLabel "direct" .
+
+sec:exposure-transitive a skos:Concept ;
+    skos:definition "Transitive via dependency path." ;
+    skos:inScheme sec:ExposureKindScheme ;
+    skos:prefLabel "transitive" .
+
+sec:exposure-bundled a skos:Concept ;
+    skos:definition "Shaded/bundled/uber-JAR containment." ;
+    skos:inScheme sec:ExposureKindScheme ;
+    skos:prefLabel "bundled" .
+
+sec:exposure-packaged a skos:Concept ;
+    skos:definition "RPM/packaged/bundled(mvn) capability."@en ;
+    skos:inScheme sec:ExposureKindScheme ;
+    skos:prefLabel "packaged" .
+
+sec:exposure-container-installed a skos:Concept ;
+    skos:definition "Installed in container image/layer." ;
+    skos:inScheme sec:ExposureKindScheme ;
+    skos:prefLabel "container-installed" .
+
+sec:AssessmentStatusScheme a skos:ConceptScheme ;
+    rdfs:label "Vulnerability Assessment Status"@en ;
+    dcterms:description "OpenVEX/CSAF-aligned status values for VulnerabilityAssessment." ;
+    skos:hasTopConcept sec:status-affected, sec:status-not-affected, sec:status-fixed, sec:status-under-investigation, sec:status-unknown .
+
+sec:AssessmentJustificationScheme a skos:ConceptScheme ;
+    rdfs:label "Assessment Justification"@en ;
+    dcterms:description "VEX justifications for not_affected." ;
+    skos:hasTopConcept sec:just-vulnerable-code-not-present, sec:just-component-not-present,
+        sec:just-vulnerable-code-not-in-execute-path, sec:just-vulnerable-code-cannot-be-controlled-by-adversary,
+        sec:just-inline-mitigations-already-exist .
+
+sec:ExposureKindScheme a skos:ConceptScheme ;
+    rdfs:label "Exposure Kind"@en ;
+    dcterms:description "Mechanism by which a subject is exposed to a vulnerability." ;
+    skos:hasTopConcept sec:exposure-direct, sec:exposure-transitive, sec:exposure-bundled, sec:exposure-packaged, sec:exposure-container-installed .
 
 sec:SeverityScheme a skos:ConceptScheme ;
     rdfs:label "Vulnerability Severity Levels"@en ;

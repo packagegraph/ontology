@@ -1,14 +1,14 @@
 # PackageGraph Ontology Competency Questions
 
-**Version:** 1.0
-**Date:** 2026-04-20
+**Version:** 1.1
+**Date:** 2026-12-02
 **Status:** Formal Specification
 
 ## Purpose
 
-This document defines the competency questions (CQs) that the PackageGraph ontology must be able to answer. CQs serve as the formal specification for ontology evaluation — they define what the ontology is FOR. Each CQ is formalized as a SPARQL query with expected result shape.
+This document defines the competency questions (CQs) PackageGraph supports. Each impact question specifies the unit of analysis, the evidence that qualifies a result, and the meaning of missing evidence. Regressions execute the published SPARQL against a graph validated with the core, Maven, RPM, OCI and security shapes. They check exact answers for positive, excluded and unresolved cases. Run `make test-cq` to reproduce them. [Impact fixtures and assertions](../tests/test_impact_queries.py)
 
-**Methodology:** NeOn/METHONTOLOGY — CQs drive schema design. A CQ that fails exposes a schema gap.
+An incorrect answer can arise from a vocabulary axiom, a query, or insufficient observations. An empty answer can support absence within an explicitly complete observation of the requested scope, snapshot and method. Elsewhere it establishes only that the query found no qualifying evidence.
 
 ### Status Legend
 
@@ -16,6 +16,7 @@ Each CQ has a **Status** field. The following terms distinguish ontology readine
 
 | Status | Meaning |
 |--------|---------|
+| **ANSWER-TESTED** | The documented query reproduces its specified answer set on controlled observations. Production coverage is a separate measurement. |
 | **PASS** | Ontology vocabulary exists and the query is structurally correct. Does NOT guarantee results on live data — many PASS CQs were validated against example data, not production graphs. |
 | **ONTOLOGY-COMPLETE** | Ontology vocabulary is complete and an enricher exists in platform (pg-collect), but has not yet been run against production data. Remaining work is pipeline-operations, not ontology. |
 | **BLOCKED** | Either the ontology vocabulary is incomplete (missing property/class) or no producer emits the required data. The blocking reason is stated. |
@@ -167,32 +168,32 @@ ORDER BY ?providerName
 
 ---
 
-### CQ-PM-04: Dependency Chain Depth
+### CQ-PM-04: Reachable Declared Dependency Targets
 
-**Question:** What is the maximum dependency depth (transitive closure) for the `openssl` package in Fedora 43?
+**Question:** How many distinct targets can be reached from each Fedora 43 openssl build along recorded declaration edges?
 
 **SPARQL:**
 ```sparql
 PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 
-SELECT (COUNT(?dep) AS ?depth)
+SELECT ?package (COUNT(DISTINCT ?dep) AS ?reachableCount)
 WHERE {
   ?package pkg:packageName "openssl" ;
            pkg:partOfRelease ?release .
   ?release ^pkg:hasRelease/rdfs:label "Fedora" ;
            pkg:releaseVersion "43" .
-  ?package pkg:directlyDependsOn+ ?dep .
+  OPTIONAL { ?package (pkg:directlyDependsOn|pkg:hasDependency/pkg:dependencyTarget)+ ?dep }
 }
+GROUP BY ?package
 ```
 
-**Expected Columns:** depth (integer)
+**Expected columns** are the root build and count of distinct reachable declaration targets. Zero means no outgoing path in the data.
 
-**Exercises:** directlyDependsOn (transitive closure), property path
+The path follows both reified declarations and their direct projection. When a target is a versionless identity, traversal stops there unless the graph records an outgoing declaration for that identity.
 
-**Status:** PASS
+**Status:** ANSWER-TESTED
 
-**Note:** Requires property path support. May timeout on large graphs.
 
 ---
 
@@ -473,117 +474,170 @@ LIMIT 100
 
 ## Domain: Security / Vulnerability (SEC)
 
-### CQ-SEC-01: Affected Packages by CVE
+<a id="cq-sec-01-affected-packages-by-cve"></a>
 
-**Question:** Which packages across all distributions are affected by CVE-2024-1234?
+### CQ-SEC-01: Concrete Packages Matching an Advisory Range
 
-**SPARQL:**
+**Question:** For CVE-2024-1234, which concrete builds have an observed match to a specific advisory range, and who made that comparison?
+
 ```sparql
 PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
-PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
-PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
 
-SELECT DISTINCT ?package ?packageName ?ecosystem
+SELECT DISTINCT ?package ?range ?match ?method ?snapshot ?at ?issuer ?source
 WHERE {
-  ?vuln sec:cveId "CVE-2024-1234" ;
-        sec:hasAffectedRange ?range .
-  ?range sec:affectsEcosystem ?eco ;
-         sec:affectsPackageName ?packageName .
-  ?eco rdfs:label ?ecosystem .
-  OPTIONAL {
-    ?package a pkg:Package ;
-             pkg:packageName ?packageName ;
-             pkg:partOfRelease/^pkg:hasRelease/pkg:partOfEcosystem ?eco .
-  }
+  ?vuln (sec:cveId|sec:cveEntity/sec:cveId|sec:osvId|sec:aliasId) "CVE-2024-1234" ; sec:hasAffectedRange ?range .
+  ?match a sec:RangeMatch ; sec:matchedRange ?range ; sec:matchedPackage ?package ;
+         sec:measurementMethod ?method ; sec:measurementSnapshot ?snapshot ;
+         prov:generatedAtTime ?at ; prov:wasAttributedTo ?issuer ; prov:wasDerivedFrom ?source .
 }
 ```
 
-**Expected Columns:** package (URI or UNDEF), packageName (string), ecosystem (string)
+The unit is a comparator observation about one concrete build. A missing observation leaves membership unknown. The named range and method distinguish a Maven match from a vendor's judgment about an RPM. A package-name match alone cannot supply this evidence. Use CQ-SEC-09 to read the product judgment, including a vendor fix in an in-range build.
 
-**Exercises:** Vulnerability, cveId, hasAffectedRange, AffectedRange, affectsEcosystem, affectsPackageName
-
-**Dependency contract:** Vulnerability-side only. Requires `sec:cveId`, `sec:hasAffectedRange`, `sec:affectsEcosystem`, `sec:affectsPackageName` on vulnerability entities. Advisory cross-references (`sec:addressesVulnerability`, `sec:advisoryForPackage`) do not satisfy this CQ — it operates entirely on the vulnerability/affected-range model.
-
-**Status:** PASS
+**Status:** ANSWER-TESTED
 
 ---
 
-### CQ-SEC-02: Unpatched Vulnerabilities
+<a id="cq-sec-02-unpatched-vulnerabilities"></a>
 
-**Question:** Which high-severity vulnerabilities affecting Fedora 43 packages have not been patched?
+### CQ-SEC-02: Patch Evidence for High-Severity Fedora Builds
 
-**SPARQL:**
+**Question:** For high-severity vulnerabilities associated with a Fedora 43 build, which disposition is reported for that build and which patch activity produced it?
+
 ```sparql
 PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
 PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
 
-SELECT DISTINCT ?cveId ?packageName ?cvssScore
+SELECT DISTINCT ?vuln ?package ?cvssScore ?status ?evidence ?patch ?issuer ?at ?snapshot
 WHERE {
-  ?vuln sec:cveId ?cveId ;
-        sec:affectsPackage ?identity ;
-        sec:hasCVSSScore ?cvss .
-  ?cvss sec:baseScore ?cvssScore .
+  {
+    SELECT DISTINCT ?package ?vuln WHERE {
+      { ?vuln (sec:affectsPackage|sec:hasAffectedRange/sec:affectsIdentity) ?identity .
+        ?package pkg:isVersionOf ?identity }
+      UNION { ?candidate sec:assessmentSubject ?package ; sec:assessesVulnerability ?vuln }
+      UNION { ?package (prov:wasGeneratedBy|^prov:generated) ?activity ;
+                       pkg:hasVersion/sec:patchProducedVersion ?activity .
+              ?activity sec:patchAddresses ?vuln }
+      UNION { ?match a sec:RangeMatch ; sec:matchedPackage ?package ; sec:matchedRange ?range .
+              ?vuln sec:hasAffectedRange ?range }
+    }
+  }
+  ?package pkg:partOfRelease ?release .
+  ?release ^pkg:hasRelease/rdfs:label "Fedora" ; pkg:releaseVersion "43" .
+  ?vuln sec:hasCVSSScore/sec:baseScore ?cvssScore .
   FILTER(?cvssScore >= 7.0)
-
-  ?identity pkg:identityName ?packageName .
-  ?package pkg:packageName ?packageName ;
-           pkg:partOfRelease ?release .
-  ?release ^pkg:hasRelease/rdfs:label "Fedora" ;
-           pkg:releaseVersion "43" .
-
-  # Not patched: no PatchActivity exists for this vulnerability + package
-  FILTER NOT EXISTS {
-    ?patch a sec:PatchActivity ;
-           sec:patchAddresses ?vuln ;
-           sec:patchProducedVersion ?patchedVersion .
-    ?package pkg:hasVersion ?patchedVersion .
+  OPTIONAL {
+    ?evidence a sec:AttributedAssessment ; sec:assessmentSubject ?package ;
+              sec:assessesVulnerability ?vuln ; sec:assessmentStatus ?reported ;
+              prov:wasAttributedTo ?issuer ; sec:assessedAt ?at ; sec:assessedAgainstSnapshot ?snapshot .
+    FILTER NOT EXISTS { ?evidence sec:assessmentOccurrence ?occurrence }
   }
+  OPTIONAL {
+    ?package (prov:wasGeneratedBy|^prov:generated) ?patch ; pkg:hasVersion/sec:patchProducedVersion ?patch .
+    ?patch sec:patchAddresses ?vuln .
+  }
+  BIND(COALESCE(?reported, sec:status-unknown) AS ?status)
 }
-ORDER BY DESC(?cvssScore)
 ```
 
-**Expected Columns:** cveId (string), packageName (string), cvssScore (float)
+The candidate unit is a concrete build and vulnerability. The disposition comes from an attributed assessment of the whole build. CQ-SEC-09 returns dispositions scoped to individual files or embedded copies. The patch column independently requires evidence that the activity generated both the concrete build and its version. Two builds can share a version resource. A build with patch provenance and no attributable verdict retains its patch witness and an unknown disposition. Multiple assessments preserve disagreements and dates.
 
-**Exercises:** Vulnerability, PatchActivity, CVSSScore, affectsPackage, negation
-
-**Status:** PASS
+**Status:** ANSWER-TESTED
 
 ---
 
-### CQ-SEC-03: Vulnerability Version Range
+<a id="cq-sec-03-vulnerability-version-range"></a>
 
-**Question:** Which specific versions of the `openssl` package are affected by CVE-2024-5678?
+### CQ-SEC-03: Published Vulnerability Version Ranges
 
-**SPARQL:**
+**Question:** Which version constraints did the source publish for openssl and CVE-2024-5678?
+
 ```sparql
 PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
-PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
 
-SELECT ?ecosystem ?introducedVersion ?fixedVersion
+SELECT DISTINCT ?range ?rangeType ?ecosystem ?release ?scheme ?expression ?lower ?lowerInclusive
+                ?upper ?upperInclusive ?limit ?listedVersion
+                ?sourceEvent ?unpairedEvent ?eventType ?eventVersion
 WHERE {
-  ?vuln sec:cveId "CVE-2024-5678" ;
-        sec:hasAffectedRange ?range .
-  ?range sec:affectsEcosystem/rdfs:label ?ecosystem ;
-         sec:affectsPackageName "openssl" ;
-         sec:hasRangeEvent ?event .
-
+  ?vuln (sec:cveId|sec:cveEntity/sec:cveId|sec:osvId|sec:aliasId) "CVE-2024-5678" ; sec:hasAffectedRange ?range .
+  ?range (sec:affectsPackageName|sec:affectsIdentity/pkg:identityName|sec:affectsPurl|sec:affectsIdentity/pkg:purl) ?key ;
+         sec:rangeType ?rangeType .
+  FILTER(STR(?key) = "openssl")
+  FILTER(?rangeType IN (sec:range-ecosystem, sec:range-semver))
+  OPTIONAL { ?range sec:affectsEcosystem ?ecosystem }
+  OPTIONAL { ?range sec:affectsRelease ?release }
+  OPTIONAL { ?range sec:versionScheme ?scheme }
+  OPTIONAL { ?range sec:rangeExpression ?expression }
+  # Different boundary facts can make pairing ambiguous. Equal facts can have several witnesses.
+  BIND(EXISTS {
+    ?range sec:hasRangeEvent ?a, ?b .
+    ?a sec:eventType ?kindA ; sec:eventVersion ?vA . ?b sec:eventType ?kindB ; sec:eventVersion ?vB .
+    FILTER((?kindA = ?kindB && ?kindA != sec:event-limit && ?vA != ?vB) ||
+           (?kindA = sec:event-fixed && ?kindB = sec:event-last-affected))
+  } AS ?ambiguous)
+  BIND(?ambiguous || EXISTS {
+    ?range sec:hasRangeEvent ?a, ?b . ?a sec:eventType ?kind . ?b sec:eventType ?kind .
+    FILTER(!sameTerm(?a, ?b))
+  } AS ?separate)
+  { BIND(true AS ?intervalRow) }
+  UNION { ?range sec:affectedVersionString ?separateVersion }
+  UNION { ?range sec:hasRangeEvent ?sourceEvent . ?sourceEvent sec:eventType ?eventType ; sec:eventVersion ?eventVersion }
+  UNION { ?range sec:limitEvent ?separateLimit .
+          FILTER NOT EXISTS { ?range sec:hasRangeEvent ?cap . ?cap sec:eventType sec:event-limit ; sec:eventVersion ?separateLimit } }
+  FILTER((BOUND(?intervalRow) && !?ambiguous && (!?separate ||
+           EXISTS { ?range (sec:lowerBound|sec:upperBound) ?bound } ||
+           EXISTS { ?range sec:hasRangeEvent/sec:eventType ?kind . FILTER(?kind != sec:event-limit) })) ||
+         (BOUND(?separateVersion) && ?separate) || (BOUND(?separateLimit) && ?ambiguous) ||
+         (BOUND(?sourceEvent) && (?ambiguous || EXISTS {
+           ?range sec:hasRangeEvent ?other . ?other sec:eventType ?eventType . FILTER(!sameTerm(?other, ?sourceEvent)) })))
   OPTIONAL {
-    ?event sec:eventType sec:event-introduced ;
-           sec:eventVersion ?introducedVersion .
+    ?range sec:hasRangeEvent ?unpairedEvent .
+    FILTER(?ambiguous && ?eventType != sec:event-limit && sameTerm(?unpairedEvent, ?sourceEvent))
+  }
+  OPTIONAL { ?range sec:affectedVersionString ?ordinaryVersion . FILTER(BOUND(?intervalRow) && !?separate) }
+  BIND(COALESCE(?separateVersion, ?ordinaryVersion) AS ?listedVersion)
+  OPTIONAL {
+    { ?range sec:lowerBound ?lower . OPTIONAL { ?range sec:lowerBoundInclusive ?lowerInclusive } }
+    UNION { ?range sec:hasRangeEvent ?intro .
+            ?intro sec:eventType sec:event-introduced ; sec:eventVersion ?lower .
+            FILTER NOT EXISTS { ?range sec:lowerBound ?canonical }
+            BIND(true AS ?lowerInclusive) }
+    FILTER(BOUND(?intervalRow))
   }
   OPTIONAL {
-    ?event sec:eventType sec:event-fixed ;
-           sec:eventVersion ?fixedVersion .
+    { ?range sec:upperBound ?upper . OPTIONAL { ?range sec:upperBoundInclusive ?upperInclusive } }
+    UNION { ?range sec:hasRangeEvent ?end . ?end sec:eventType ?endType ; sec:eventVersion ?upper .
+            FILTER(?endType IN (sec:event-fixed, sec:event-last-affected))
+            FILTER NOT EXISTS { ?range sec:upperBound ?canonical }
+            BIND(?endType = sec:event-last-affected AS ?upperInclusive) }
+    FILTER(BOUND(?intervalRow))
   }
+  OPTIONAL {
+    { ?range sec:limitEvent ?oneLimit }
+    UNION { ?range sec:hasRangeEvent ?cap . ?cap sec:eventType sec:event-limit ; sec:eventVersion ?oneLimit }
+    FILTER(BOUND(?intervalRow) && NOT EXISTS {
+      ?range sec:hasRangeEvent ?otherCap . ?otherCap sec:eventType sec:event-limit ; sec:eventVersion ?otherLimit .
+      FILTER(?otherLimit != ?oneLimit)
+    })
+  }
+  BIND(IF(BOUND(?sourceEvent) && ?eventType = sec:event-limit, ?eventVersion,
+          COALESCE(?oneLimit, ?separateLimit)) AS ?limit)
 }
 ```
 
-**Expected Columns:** ecosystem (string), introducedVersion (string or UNDEF), fixedVersion (string or UNDEF)
+A canonical interval has one range node with its own bounds and inclusion flags. Legacy events also supply an interval when each boundary role has at most one distinct type and version. Two source events reporting the same introduction or endpoint retain their identities in `?sourceEvent` rows alongside the determined interval. When distinct boundary facts leave pairing undetermined, each boundary row binds `?unpairedEvent`, `?eventType` and `?eventVersion` and leaves the interval columns unbound.
 
-**Exercises:** AffectedRange, RangeEvent, eventType, eventVersion
+Limits apply to the entire OSV range. A single value can accompany the interval. Different limits get independent `?limit` rows with their event identities, and the interval keeps its own row. OSV admits a candidate through the limit check if it precedes any limit under the range comparator. Each `sec:affectedVersionString` independently asserts membership. Listed versions appear alongside the interval in the simple case and on separate rows when there are repeated events.
 
-**Status:** PASS
+The input key can be a package name or an exact versionless PURL. Results identify the range type, along with the ecosystem and distribution release when supplied. An absent boundary, inclusion flag or limit means the graph supplies no such value for that row. A reported limit caps evaluation. The existing OSV collector emits introductions, fixes and last-affected events, and omits limits. Its vulnerability-level `sec:affectsVersion` links also have no range identifier. [OSV collector](https://github.com/packagegraph/platform/blob/89c0e7f5fa95662ea0f4512acb6cd0246db92581/etl/pg-collect/src/osv.rs#L373-L544)
+
+To recover exact intervals, consult the publishing record. For example, PyPA identifies the three Django release lines in PYSEC-2022-2. For OSV event data, sort SEMVER events by semantic version precedence and ECOSYSTEM events by the ecosystem comparator before evaluating the ordered status changes and limits. OSV permits unsorted JSON arrays. An introduced value of `"0"` precedes every version. Blank-node labels and RDF iteration order carry no ordering semantics. Git ranges require repository ancestry and are outside this version query. An evaluated interval can be recorded on its own `sec:AffectedRange` with `prov:wasDerivedFrom` pointing to the source. CQ-SEC-01 reads qualified matches. [PyPA advisory](https://github.com/pypa/advisory-database/blob/main/vulns/django/PYSEC-2022-2.yaml) · [OSV range evaluation](https://ossf.github.io/osv-schema/#evaluation)
+
+**Status:** ANSWER-TESTED
 
 ---
 
@@ -647,32 +701,31 @@ LIMIT 50
 
 ---
 
-### CQ-SEC-06: Critical Vulnerabilities Without CVE
+<a id="cq-sec-06-critical-vulnerabilities-without-cve"></a>
 
-**Question:** Which high-severity vulnerabilities in the OSV database do not have CVE identifiers?
+### CQ-SEC-06: High-Severity OSV Records Without a Recorded CVE
 
-**SPARQL:**
+**Question:** Which high-severity OSV records have no CVE identifier recorded in the queried graph?
+
 ```sparql
 PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
-PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 
-SELECT ?osvId ?severity ?ecosystem
+SELECT DISTINCT ?vuln ?osvId ?score ?ecosystem
 WHERE {
-  ?vuln sec:osvId ?osvId ;
-        sec:hasCVSSScore/sec:baseScore ?score ;
-        sec:hasAffectedRange/sec:affectsEcosystem/rdfs:label ?ecosystem .
+  ?vuln sec:osvId ?osvId ; sec:hasCVSSScore/sec:baseScore ?score .
   FILTER(?score >= 7.0)
-  FILTER NOT EXISTS { ?vuln sec:cveId ?cveId }
+  FILTER NOT EXISTS {
+    ?vuln (sec:cveId|sec:cveEntity/sec:cveId|sec:osvId|sec:aliasId) ?id .
+    FILTER(REGEX(STR(?id), "^CVE-[0-9]{4}-[0-9]{4,}$"))
+  }
+  OPTIONAL { ?vuln sec:hasAffectedRange/sec:affectsEcosystem ?ecosystem }
 }
 ORDER BY DESC(?score)
-LIMIT 50
 ```
 
-**Expected Columns:** osvId (string), severity (float), ecosystem (string)
+Each result is an OSV record with a recorded qualifying score. A direct CVE, a CVE entity or a CVE-valued alias excludes the record. Missing ecosystem metadata leaves the ecosystem unbound. The result describes identifier coverage in this dataset.
 
-**Exercises:** osvId, CVSSScore, AffectedRange, negation
-
-**Status:** PASS
+**Status:** ANSWER-TESTED
 
 ---
 
@@ -693,7 +746,7 @@ WHERE {
                  prov:endedAtTime ?patchDate .
   ?patchedVersion sec:patchProducedVersion ?patchActivity ;
                   pkg:versionString ?patchedVerStr .
-  ?unpatchedVersion sec:patchedFrom ?patchedVersion ;
+  ?patchedVersion sec:patchedFrom ?unpatchedVersion ;
                     pkg:versionString ?unpatchedVerStr .
 }
 ```
@@ -737,11 +790,192 @@ LIMIT 10
 
 ---
 
+### CQ-SEC-09: Attributed Product Dispositions
+
+**Question:** Which issuer assessed which product or occurrence for CVE-2022-42003, on what evidence, and when?
+
+```sparql
+PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+
+SELECT DISTINCT ?vuln ?subject ?occurrence ?assessment ?status ?issuer ?source ?method ?at ?snapshot
+WHERE {
+  ?vuln (sec:cveId|sec:cveEntity/sec:cveId|sec:osvId|sec:aliasId) "CVE-2022-42003" .
+  ?assessment a sec:AttributedAssessment ; sec:assessesVulnerability ?vuln ;
+              sec:assessmentSubject ?subject ; sec:assessmentStatus ?status ;
+              prov:wasAttributedTo ?issuer ; prov:wasDerivedFrom ?source ;
+              sec:assessmentMethod ?method ; sec:assessedAt ?at ; sec:assessedAgainstSnapshot ?snapshot .
+  OPTIONAL { ?assessment sec:assessmentOccurrence ?occurrence }
+}
+```
+
+The unit is one issuer's judgment about the assessment subject and optional occurrence. Multiple evidence links or conflicting assessments remain distinguishable by assessment IRI. An affected range, a shared advisory or an identically named binary supplies no product verdict. Historical assessments with missing attribution can be retrieved as basic assessments. They cannot answer the issuer-qualified question.
+
+**Status:** ANSWER-TESTED
+
+---
+
+### CQ-SEC-10: Reproducible Impact Counts
+
+**Question:** Which impact counts have been reported for CVE-2022-42003, with which population, counting unit and selection rule?
+
+```sparql
+PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+
+SELECT ?measurement ?population ?unit ?scope ?method ?snapshot ?at ?count ?unresolved
+WHERE {
+  ?measurement a sec:BlastRadiusMeasurement ; sec:measuredVulnerability ?vuln ;
+               sec:measurementPopulation ?population ; sec:countingUnit ?unit ;
+               sec:dependencyScope ?scope ; sec:measurementMethod ?method ;
+               sec:measurementSnapshot ?snapshot ; prov:generatedAtTime ?at ; sec:impactCount ?count .
+  FILTER EXISTS { ?vuln (sec:cveId|sec:cveEntity/sec:cveId|sec:osvId|sec:aliasId) "CVE-2022-42003" }
+  OPTIONAL { ?measurement sec:unresolvedCount ?unresolved }
+}
+```
+
+Each row is one measurement. Compare counts only after checking the population, unit, scope and method. An absent unresolved count stays unbound. Zero requires an explicit observation. Legacy bare blast-radius integers lack these qualifications.
+
+**Status:** ANSWER-TESTED
+
+---
+
+### CQ-SEC-11: Surviving File Witnesses in Images
+
+**Question:** Which platform manifests have an observed final file or archive member materializing a concrete release in a reported range for CVE-2022-42003?
+
+```sparql
+PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
+PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+PREFIX oci: <https://purl.org/packagegraph/ontology/oci#>
+
+SELECT DISTINCT ?manifest ?digest ?observation ?snapshot ?scope ?file ?path ?subpath ?package ?range ?match
+WHERE {
+  ?vuln (sec:cveId|sec:cveEntity/sec:cveId|sec:osvId|sec:aliasId) "CVE-2022-42003" ; sec:hasAffectedRange ?range .
+  ?match a sec:RangeMatch ; sec:matchedRange ?range ; sec:matchedPackage ?package .
+  ?observation a oci:InventoryObservation ; oci:inventoryManifest ?manifest ;
+               oci:inventorySnapshot ?snapshot ; oci:inventoryScope ?scope ; oci:observedFile ?file .
+  VALUES ?scope { oci:scope-merged-files oci:scope-nested-archives }
+  ?manifest oci:imageDigest ?digest .
+  ?file pkg:installedFilePath ?path ; pkg:materializesPackage ?package .
+  OPTIONAL { ?file pkg:fileSubpath ?subpath }
+}
+```
+
+The unit is a file occurrence in a specific observed image. A partial observation can establish presence. An old layer containing the same file, an installed RPM, a source input and an identity-only embedding cannot supply this witness. An empty answer leaves subjects with missing inventory or missing comparison evidence unresolved. Runtime applicability requires a product or deployment assessment.
+
+**Status:** ANSWER-TESTED
+
+---
+
+### CQ-SEC-12: Inventory Coverage by Manifest and Scope
+
+**Question:** Which parts of each platform manifest were completely enumerated at the requested snapshot?
+
+```sparql
+PREFIX oci: <https://purl.org/packagegraph/ontology/oci#>
+
+SELECT ?manifest ?digest ?scope ?coverage ?observation ?method ?snapshot
+WHERE {
+  { SELECT ?manifest ?digest ?snapshot ?scope WHERE {
+      VALUES ?snapshot { <https://purl.org/packagegraph/ontology/examples#impact-snapshot> }
+      VALUES ?scope { oci:scope-os-packages oci:scope-merged-files oci:scope-nested-archives }
+      ?manifest a oci:ImageManifest ; oci:imageDigest ?digest .
+  } }
+  OPTIONAL {
+    ?observation a oci:InventoryObservation ; oci:inventoryManifest ?manifest ;
+                 oci:inventorySnapshot ?snapshot ; oci:inventoryScope ?scope ;
+                 oci:inventoryComplete ?complete ; oci:inventoryMethod ?method .
+  }
+  BIND(IF(BOUND(?observation), IF(?complete, "complete", "partial"), "unknown") AS ?coverage)
+}
+```
+
+The unit is one manifest, snapshot and requested scope. Multiple observers can report different coverage. Complete enumeration of the package database says nothing about private JARs. Even a complete file list can contain unidentified or unassessed files. A claim of absence needs complete coverage of all relevant scopes and a disposition for every relevant occurrence.
+
+**Status:** ANSWER-TESTED
+
+---
+
+### CQ-SEC-13: Installed RPMs with an Upstream Packaging Claim
+
+**Question:** Which RPMs observed in an image provide or bundle an upstream identity cited for CVE-2022-42003, and what disposition did an issuer report for each RPM build?
+
+```sparql
+PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
+PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+PREFIX oci: <https://purl.org/packagegraph/ontology/oci#>
+PREFIX rpm: <https://purl.org/packagegraph/ontology/rpm#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+
+SELECT DISTINCT ?manifest ?inventory ?rpm ?claim ?kind ?upstream ?upstreamVersion ?status ?assessment ?issuer
+WHERE {
+  ?vuln (sec:cveId|sec:cveEntity/sec:cveId|sec:osvId|sec:aliasId) "CVE-2022-42003" ; sec:hasAffectedRange ?range .
+  { ?range sec:affectsIdentity ?upstream }
+  UNION { ?range sec:affectsPurl ?purl . ?upstream pkg:purl ?purl }
+  UNION {
+    ?range sec:affectsPackageName ?name ; sec:affectsEcosystem ?ecosystem .
+    ?upstream pkg:identityName ?name ; pkg:upstreamEcosystem ?ecosystem .
+    FILTER NOT EXISTS { ?range (sec:affectsIdentity|sec:affectsPurl) ?key }
+  }
+  ?inventory a oci:InventoryObservation ; oci:inventoryManifest ?manifest ;
+             oci:inventoryScope oci:scope-os-packages ; oci:observedPackage ?rpm .
+  ?rpm a rpm:BinaryRPM ; pkg:packagesUpstream ?claim .
+  ?claim a pkg:QualifiedPackageCorrespondence ; pkg:correspondenceTarget ?upstream ;
+         pkg:correspondenceVersion ?upstreamVersion ; pkg:claimKind ?kind .
+  VALUES ?kind { "provides" "bundles" }
+  OPTIONAL {
+    ?assessment a sec:AttributedAssessment ; sec:assessmentSubject ?rpm ;
+                sec:assessesVulnerability ?vuln ; sec:assessmentStatus ?reported ; prov:wasAttributedTo ?issuer .
+    FILTER NOT EXISTS { ?assessment sec:assessmentOccurrence ?copy }
+  }
+  BIND(COALESCE(?reported, sec:status-unknown) AS ?status)
+}
+```
+
+The unit is an observed RPM build with a qualified packaging claim to an identified upstream package. The claimed version is available for investigation. A shared source RPM, coincident version or range for the upstream alone cannot yield a downstream verdict. The status comes only from an assessment of this entire RPM for the same vulnerability. An independent private copy in the image requires its own witness and assessment. Legacy names match only when the target identity has the same name and an explicit upstream ecosystem in common with the range.
+
+**Status:** ANSWER-TESTED
+
+---
+
+### CQ-SEC-14: Presence of a Candidate JAR at a Final Path
+
+**Question:** At the requested snapshot, does the specified Linux inventory contain a regular-file entry at the exact normalized path /app/lib/jackson.jar?
+
+```sparql
+PREFIX oci: <https://purl.org/packagegraph/ontology/oci#>
+PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+
+SELECT ?manifest ?digest ?snapshot ?method ?observation ?file ?finding
+WHERE {
+  { SELECT ?manifest ?digest ?snapshot ?method WHERE {
+      VALUES (?snapshot ?method) {
+        (<https://purl.org/packagegraph/ontology/examples#impact-snapshot> "artifact-inventory/v1")
+      }
+      ?manifest a oci:ImageManifest ; oci:platformOs "linux" ; oci:imageDigest ?digest .
+  } }
+  OPTIONAL {
+    ?observation a oci:InventoryObservation ; oci:inventoryManifest ?manifest ;
+                 oci:inventorySnapshot ?snapshot ; oci:inventoryMethod ?method ;
+                 oci:inventoryScope oci:scope-merged-files ; oci:inventoryComplete ?complete .
+    OPTIONAL { ?observation oci:observedFile ?file . ?file pkg:installedFilePath "/app/lib/jackson.jar" }
+  }
+  BIND(IF(BOUND(?file), "present", IF(COALESCE(?complete, false), "absent", "unknown")) AS ?finding)
+}
+```
+
+Each finding describes one normalized POSIX regular-file entry for one conforming Linux inventory observation. Multiple observations retain their individual findings and may disagree. Supply an exact entry path and a method whose enumeration covers candidate JARs there. A positive witness suffices for partial inventory. Complete enumeration by that method licenses absence of that entry at the given snapshot. Missing or partial coverage gives unknown. Looking up a path through symbolic links, scanning other paths or archive members, and assessing a build require distinct evidence.
+
+**Status:** ANSWER-TESTED
+
+---
+
 ## Domain: Temporal Analysis (TEMP)
 
 ### CQ-TEMP-01: Vulnerability Window Analysis
 
-**Question:** How long between CVE publication and advisory patch availability across distributions?
+**Question:** How much time elapsed between CVE publication and a subsequently observed advisory publication?
 
 **SPARQL:**
 ```sparql
@@ -1039,9 +1273,9 @@ LIMIT 50
 
 ---
 
-### CQ-SCR-06: Patch Lag by Distribution — Comparative Time-to-Fix
+### CQ-SCR-06: Disclosure to Advisory Publication by Distribution
 
-**Question:** For a given CVE, how long did each distribution take to issue a patch compared to others?
+**Question:** How much time elapsed between CVE publication and an advisory that mentions it and lists a package from the distribution?
 
 **SPARQL:**
 ```sparql
@@ -1070,11 +1304,11 @@ ORDER BY ?cveId ?patchLagDays
 
 **Status:** ADVISORY-SIDE SATISFIED — advisory→package links exist for Fedora 43 (1,822 links). Vulnerability-side `sec:publishedDate` not yet available for distro-ecosystem CVEs. End-to-end query not yet demonstrated.
 
-**Research context:** Patch lag — the time between CVE publication and distribution-specific advisory — is the primary metric in vulnerability window research. This query enables direct comparison: "Debian patched CVE-2024-1234 in 3 days; Fedora took 12 days." The knowledge graph makes this join trivial; in flat databases it requires manual cross-referencing of NVD, RHSA, DSA, and USN feeds.
+The elapsed time measures publication. A claim about when a specific build received a fix additionally needs an attributable disposition for the same vulnerability and build, plus evidence for the date of the fix.
 
 ---
 
-### CQ-SCR-07: Unpatched Critical Vulnerabilities Beyond Threshold
+### CQ-SCR-07: Critical Vulnerability Records Without a Linked Ecosystem Advisory
 
 **Question:** Which critical-severity vulnerabilities (CVSS ≥ 9.0) affecting a specific ecosystem have been published more than 90 days ago without an advisory for that ecosystem's packages?
 
@@ -1098,7 +1332,7 @@ WHERE {
   FILTER(?cvssScore >= "9.0"^^xsd:decimal)
   FILTER(?pubDate < "2026-01-21T00:00:00Z"^^xsd:dateTime)
 
-  # No advisory exists for this vulnerability in THIS ecosystem
+  # No matching advisory is present in the queried ecosystem data
   FILTER NOT EXISTS {
     ?advisory sec:addressesVulnerability ?vuln ;
               sec:advisoryForPackage/pkg:partOfRelease/^pkg:hasRelease/pkg:partOfEcosystem ?eco .
@@ -1115,9 +1349,7 @@ ORDER BY ?pubDate
 
 **Status:** ADVISORY-SIDE SATISFIED — advisory→package links exist for Fedora 43. Vulnerability-side requires CVSS scores, publication dates, and affected-range ecosystem data on the same vulnerability entities. End-to-end query not yet demonstrated.
 
-**Semantic scope:** This query tests per-ecosystem patch absence — a CVE with a Fedora advisory but no Debian advisory will appear as unpatched *in the Debian ecosystem*. This is intentionally scoped: "unpatched" means "no advisory exists for packages in this specific ecosystem," not "no advisory exists anywhere globally." The required join shape is: `advisory → advisoryForPackage → package → partOfRelease → release → (inverse hasRelease) → distribution → partOfEcosystem → ecosystem`, matching the affected ecosystem from the vulnerability's AffectedRange.
-
-**Research context:** The "90-day window" is the de facto industry standard for responsible disclosure (Google Project Zero policy). Critical vulnerabilities exceeding this threshold without patches represent the highest-risk items in a software supply chain. This query directly supports the vulnerability management workflow described in NIST SP 800-40r4.
+A returned row identifies a gap in the observed advisory links for that ecosystem. The cutoff is a study parameter. A conclusion about an individual build's patch status requires its assessment or patch provenance.
 
 ---
 
@@ -1147,43 +1379,33 @@ LIMIT 50
 
 **Status:** PASS
 
-**Research context:** Vulnerability density (CVEs per package) combined with dependency depth (CQ-PM-04) yields transitive risk scores. A package with 50 CVEs that is a transitive dependency of 10,000 packages represents catastrophic supply chain exposure — the pattern behind Log4Shell, xz-utils, and similar incidents.
+This statistic counts vulnerability records citing a name and ecosystem. A build or deployment impact count additionally requires a population and an exposure criterion, as in CQ-SEC-10.
 
 ---
 
-### CQ-SCR-09: Mean Time to Remediate (MTTR) by Distribution
+### CQ-SCR-09: Advisory Publication Intervals by Distribution
 
-**Question:** What is the average, minimum, and maximum time from CVE publication to advisory issuance per distribution?
+**Question:** Which disclosure-to-advisory intervals enter a distribution's publication-time statistics?
 
-**SPARQL:**
 ```sparql
 PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
 PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
-PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 
-SELECT ?distro (AVG(?lagDays) AS ?avgMTTR) (MIN(?lagDays) AS ?bestCase) (MAX(?lagDays) AS ?worstCase) (COUNT(?advisory) AS ?advisoryCount)
+SELECT DISTINCT ?distro ?vuln ?advisory ?published ?issued
 WHERE {
-  ?vuln sec:publishedDate ?pubDate .
+  ?vuln sec:publishedDate ?published .
   ?advisory sec:addressesVulnerability ?vuln ;
-            sec:advisoryDate ?advisoryDate ;
-            sec:advisoryForPackage ?pkg .
-  ?pkg pkg:partOfRelease/^pkg:hasRelease/rdfs:label ?distro .
-  BIND((?advisoryDate - ?pubDate) AS ?lagDays)
-  FILTER(?lagDays > 0)
+            sec:advisoryDate ?issued ;
+            sec:advisoryForPackage/pkg:partOfRelease/^pkg:hasRelease ?distro .
+  FILTER(?issued >= ?published)
 }
-GROUP BY ?distro
-ORDER BY ?avgMTTR
+ORDER BY ?distro ?published ?issued
 ```
 
-**Expected Columns:** distro (string), avgMTTR (dayTimeDuration), bestCase (dayTimeDuration), worstCase (dayTimeDuration), advisoryCount (integer)
+Each observation pairs a vulnerability's disclosure instant with one advisory's publication instant in a distribution. An advisory covering several builds of the same distribution contributes one interval per vulnerability. An advisory published at disclosure contributes zero. The nonnegative-time cohort excludes advisories preceding the recorded disclosure. To obtain the mean, minimum and maximum in days, subtract the instants for each row, convert elapsed seconds to days by dividing by 86,400, and aggregate by distribution IRI. Deployment remediation time requires deployment observations.
 
-**Exercises:** temporal arithmetic, aggregation, per-distribution MTTR, supply chain benchmarking
+**Status:** ADVISORY-SIDE SATISFIED. The two-sided join is answer-tested on a controlled graph. The recorded Fedora 43 corpus has 280 advisories and 1,822 package links. An end-to-end estimate for that corpus requires disclosure dates on the associated vulnerability records.
 
-**Dependency contract:** Two-sided join. Advisory side: `sec:advisoryForPackage`, `sec:advisoryDate`, `sec:addressesVulnerability` (ADVISORY-SIDE SATISFIED for Fedora 43 via RPM updateinfo). Vulnerability side: `sec:publishedDate` on vulnerability entities reachable via `sec:addressesVulnerability` (requires CVE publication metadata).
-
-**Status:** ADVISORY-SIDE SATISFIED — advisory→package links and advisory dates exist for Fedora 43 (280 advisories, 1,822 package links). Vulnerability-side `sec:publishedDate` not yet available for distro-ecosystem CVEs. End-to-end query not yet demonstrated.
-
-**Research context:** Mean Time to Remediate is the primary KPI in vulnerability management frameworks (NIST CSF, ISO 27001). Comparing MTTR across distributions reveals systemic differences in security response capability — a Fedora MTTR of 5 days vs. a Debian MTTR of 14 days signals different organizational priorities and resourcing levels that affect downstream consumers' risk posture.
 
 ---
 
@@ -1230,7 +1452,7 @@ ORDER BY ?cveId ?forgeName
 
 **Temporal caveat:** A version observation is a point-in-time snapshot, not proof of continuous exposure. The query identifies forges observed running a CVE-affected version on or after the disclosure date. This indicates the forge was running a known-vulnerable version at the observation time — not that it was running it continuously since disclosure or before. Multiple observations strengthen the signal; a single observation is a risk indicator, not proof of sustained exposure.
 
-**Research context:** Forge infrastructure is a supply chain dependency for every hosted repository. A CVE in Forgejo's push authorization (e.g., allowing unauthorized force pushes) affects every repository on every Forgejo instance running the vulnerable version. This CQ enables identifying the downstream package blast radius of forge-level vulnerabilities — a supply chain risk that current package-focused CVE analysis misses entirely.
+Hosting evidence identifies repositories on an observed forge instance. An impact judgment about a particular repository or package needs evidence for that subject.
 
 ---
 
@@ -1351,39 +1573,31 @@ SELECT ?upstream ?projectName (COUNT(DISTINCT ?distro) AS ?distroCount) (GROUP_C
 WHERE {
   ?upstream a pkg:UpstreamProject ;
             pkg:projectName ?projectName ;
-            pkg:projectRepository ?repo .
-  ?identity pkg:upstreamRepository ?repo .
+            pkg:ecosystemPackage ?identity .
   ?package pkg:isVersionOf ?identity ;
            pkg:partOfRelease/^pkg:hasRelease ?distro .
   ?distro rdfs:label ?distroName .
 }
 GROUP BY ?upstream ?projectName
 HAVING (COUNT(DISTINCT ?distro) >= 3)
-ORDER BY DESC(?distroCount)
+ORDER BY DESC(?distroCount) ?upstream
 LIMIT 50
 ```
 
 **Expected Columns:** upstream (URI), projectName (string), distroCount (integer), distros (string)
 
-**Exercises:** UpstreamProject, projectRepository, upstreamRepository, isVersionOf, cross-distribution aggregation
+**Exercises:** UpstreamProject, ecosystemPackage, isVersionOf, cross-distribution aggregation
 
 **Notes:**
 
-- Reaches the project through the shared repository URL rather than a direct
-  edge. `pkg:hasUpstreamProject` is deprecated and emitted by no producer;
-  `projectRepository` is inverse-functional, so the repository determines the
-  project uniquely.
-- `upstreamRepository` is asserted on the version-independent
-  `pkg:PackageIdentity`, which carries no `partOfRelease` — release membership
-  is version-specific. Hence the hop through `isVersionOf` to a versioned
-  package.
-- Grouping includes `?upstream`, so unrelated projects with the same display
-  name remain separate. Unifying mirrors requires an explicit identity model;
-  a shared name alone does not establish that they are the same project.
+- Each counted distribution has a release containing a package whose identity
+  the project explicitly lists through `pkg:ecosystemPackage`. Several releases
+  or package versions in one distribution contribute one observation.
+- A shared repository can host several projects. With repository URLs alone,
+  project coverage remains unknown. Missing project links can therefore reduce
+  the observed count. The result gives up to 50 qualifying project IRIs.
 
-**Status:** PASS — project-IRI grouping validated against the regression
-fixture in `tests/competency-questions/cq-xd-04.ttl` via `make test-cq`.
-The revised query has not yet been reverified against the production endpoint.
+**Status:** ANSWER-TESTED against `tests/competency-questions/cq-xd-04.ttl` via `make test-cq`.
 
 ---
 
@@ -1574,29 +1788,30 @@ WHERE {
 
 ### CQ-DEP-01: Direct vs Transitive Dependencies
 
-**Question:** For the `python3` package in Debian Trixie, how many direct dependencies vs total transitive dependencies?
+**Question:** How many distinct targets occur directly and transitively in the declared dependency graph for Debian Trixie python3?
 
 **SPARQL:**
 ```sparql
 PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 
-SELECT (COUNT(DISTINCT ?direct) AS ?directCount) (COUNT(DISTINCT ?transitive) AS ?transitiveCount)
+SELECT ?package (COUNT(DISTINCT ?direct) AS ?directCount) (COUNT(DISTINCT ?transitive) AS ?transitiveCount)
 WHERE {
   ?package pkg:packageName "python3" ;
            pkg:partOfRelease/^pkg:hasRelease/rdfs:label "Debian" ;
            pkg:partOfRelease/pkg:releaseCodename "trixie" .
 
-  OPTIONAL { ?package pkg:directlyDependsOn ?direct }
-  OPTIONAL { ?package pkg:directlyDependsOn+ ?transitive }
+  OPTIONAL { ?package (pkg:directlyDependsOn|pkg:hasDependency/pkg:dependencyTarget) ?direct }
+  OPTIONAL { ?package (pkg:directlyDependsOn|pkg:hasDependency/pkg:dependencyTarget)+ ?transitive }
 }
+GROUP BY ?package
 ```
 
-**Expected Columns:** directCount (integer), transitiveCount (integer)
+Each row identifies one recorded build, its number of distinct immediate targets and its number of distinct targets reachable in one or more declaration steps. The latter count includes immediate targets.
 
-**Exercises:** directlyDependsOn, property path (+), aggregation
+Both raw declarations and their direct projection count. The scope of any runtime selection comes from a separate resolution.
 
-**Status:** PASS
+**Status:** ANSWER-TESTED
 
 ---
 
@@ -1873,33 +2088,31 @@ LIMIT 20
 
 ---
 
-### CQ-ECO-03: npm Dependency Depth
+### CQ-ECO-03: Mean Number of Reachable Declared Targets in npm
 
-**Question:** What is the average dependency depth for packages in the npm ecosystem?
+**Question:** Across recorded npm packages, what is the mean number of distinct reachable declaration targets?
 
 **SPARQL:**
 ```sparql
 PREFIX npm: <https://purl.org/packagegraph/ontology/npm#>
 PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
 
-SELECT (AVG(?depth) AS ?avgDepth)
+SELECT (AVG(?reachableCount) AS ?meanReachable)
 WHERE {
-  ?package a npm:NpmPackage .
   {
-    SELECT ?package (COUNT(?dep) AS ?depth)
+    SELECT ?package (COUNT(DISTINCT ?dep) AS ?reachableCount)
     WHERE {
-      ?package pkg:directlyDependsOn+ ?dep .
+      ?package a npm:NpmPackage .
+      OPTIONAL { ?package (pkg:directlyDependsOn|pkg:hasDependency/pkg:dependencyTarget)+ ?dep }
     }
     GROUP BY ?package
   }
 }
 ```
 
-**Expected Columns:** avgDepth (float)
+**Expected output** is the arithmetic mean of per-package counts, including zero for packages with no recorded outgoing declarations.
 
-**Exercises:** npm module, transitive dependency depth, aggregation, subquery
-
-**Status:** PASS
+**Status:** ANSWER-TESTED
 
 ---
 
@@ -1907,72 +2120,138 @@ WHERE {
 
 ### CQ-MVN-01: CVEs for a Maven Artifact
 
-**Question:** Given the Maven artifact `org.springframework:spring-beans`, what CVEs affect it?
+**Question:** Which CVE identifiers are reported for the Maven coordinate org.springframework:spring-beans?
 
-**SPARQL:**
 ```sparql
 PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
 PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
-PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX mvn: <https://purl.org/packagegraph/ontology/maven#>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 
 SELECT DISTINCT ?cveId ?osvId ?severity
 WHERE {
-  ?vuln sec:hasAffectedRange ?range .
-  ?range sec:affectsPackageName "org.springframework:spring-beans" ;
-         sec:affectsEcosystem/rdfs:label "Maven" .
-  ?vuln sec:cveId ?cveId .
+  {
+    ?vuln sec:hasAffectedRange ?range .
+    {
+      ?range (sec:affectsPurl|sec:affectsIdentity/pkg:purl) ?purl .
+      FILTER(STR(?purl) = "pkg:maven/org.springframework/spring-beans")
+    } UNION {
+      ?range (sec:affectsPackageName|sec:affectsIdentity/pkg:identityName) "org.springframework:spring-beans" ;
+             sec:affectsEcosystem/(owl:sameAs|^owl:sameAs|skos:exactMatch|^skos:exactMatch)* mvn:MavenEcosystem .
+      FILTER NOT EXISTS { ?range (sec:affectsPurl|sec:affectsIdentity/pkg:purl) ?canonical }
+    }
+  } UNION {
+    { ?vuln sec:affectsPackage ?identity }
+    UNION { ?assessment a sec:AttributedAssessment ; sec:assessesVulnerability ?vuln ; sec:assessmentSubject ?build .
+            ?build pkg:isVersionOf ?identity . }
+    { ?identity pkg:purl ?idPurl . FILTER(STR(?idPurl) = "pkg:maven/org.springframework/spring-beans") }
+    UNION { ?identity pkg:identityName "org.springframework:spring-beans" ; pkg:upstreamEcosystem/(owl:sameAs|^owl:sameAs|skos:exactMatch|^skos:exactMatch)* mvn:MavenEcosystem .
+            FILTER NOT EXISTS { ?identity pkg:purl ?stronger } }
+  }
+  ?vuln (sec:cveId|sec:cveEntity/sec:cveId|sec:osvId|sec:aliasId) ?cveId .
+  FILTER(REGEX(STR(?cveId), "^CVE-[0-9]{4}-[0-9]{4,}$"))
   OPTIONAL { ?vuln sec:osvId ?osvId }
   OPTIONAL { ?vuln sec:hasCVSSScore/sec:baseScore ?severity }
 }
 ORDER BY DESC(?severity)
 ```
 
-**Expected Columns:** cveId (string), osvId (string or UNDEF), severity (decimal or UNDEF)
+This identity-level population includes named ranges, direct identity reports and attributable assessments of releases of that identity. For older name-based records, the ecosystem must be the Maven ecosystem IRI or have an explicit equivalence mapping to it. A report with only a GHSA identifier belongs in CQ-MVN-10. Release-specific membership requires a separate observation.
 
-**Exercises:** sec:hasAffectedRange, sec:affectsPackageName, sec:affectsEcosystem, Maven ecosystem entity
-
-**Test corpus:** `spring-cves.json` — expected: CVE-2022-22965 for spring-beans, CVE-2024-53677 for struts2-core. Negative: spring-aop returns zero results.
-
-**Status:** PASS (after Phase 1 + P2)
+**Status:** ANSWER-TESTED
 
 ---
 
 ### CQ-MVN-02: Vulnerable Versions for a CVE
 
-**Question:** Given `org.springframework:spring-beans`, what versions are vulnerable to CVE-2022-22965?
+**Question:** Which version constraints are published for org.springframework:spring-beans and CVE-2022-22965?
 
-**SPARQL:**
 ```sparql
 PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
-PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+PREFIX mvn: <https://purl.org/packagegraph/ontology/maven#>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 
-SELECT ?introducedVersion ?fixedVersion
+SELECT DISTINCT ?range ?rangeType ?ecosystem ?release ?scheme ?expression ?lower ?lowerInclusive
+                ?upper ?upperInclusive ?limit ?listedVersion
+                ?sourceEvent ?unpairedEvent ?eventType ?eventVersion
 WHERE {
-  ?vuln sec:cveId "CVE-2022-22965" ;
-        sec:hasAffectedRange ?range .
-  ?range sec:affectsPackageName "org.springframework:spring-beans" ;
-         sec:affectsEcosystem/rdfs:label "Maven" ;
-         sec:rangeType ?rangeTypeUri ;
-         sec:hasRangeEvent ?event .
-  FILTER(?rangeTypeUri IN (sec:range-ecosystem, sec:range-semver))
+  ?vuln (sec:cveId|sec:cveEntity/sec:cveId|sec:osvId|sec:aliasId) "CVE-2022-22965" ; sec:hasAffectedRange ?range .
+  ?range sec:rangeType ?rangeType . FILTER(?rangeType IN (sec:range-ecosystem, sec:range-semver))
+  {
+    ?range (sec:affectsPurl|sec:affectsIdentity/pkg:purl) ?purl .
+    FILTER(STR(?purl) = "pkg:maven/org.springframework/spring-beans")
+  } UNION {
+    ?range (sec:affectsPackageName|sec:affectsIdentity/pkg:identityName) "org.springframework:spring-beans" ;
+           sec:affectsEcosystem/(owl:sameAs|^owl:sameAs|skos:exactMatch|^skos:exactMatch)* mvn:MavenEcosystem .
+    FILTER NOT EXISTS { ?range (sec:affectsPurl|sec:affectsIdentity/pkg:purl) ?canonical }
+  }
+  OPTIONAL { ?range sec:affectsEcosystem ?ecosystem }
+  OPTIONAL { ?range sec:affectsRelease ?release }
+  OPTIONAL { ?range sec:versionScheme ?scheme }
+  OPTIONAL { ?range sec:rangeExpression ?expression }
+  # Different boundary facts can make pairing ambiguous. Equal facts can have several witnesses.
+  BIND(EXISTS {
+    ?range sec:hasRangeEvent ?a, ?b .
+    ?a sec:eventType ?kindA ; sec:eventVersion ?vA . ?b sec:eventType ?kindB ; sec:eventVersion ?vB .
+    FILTER((?kindA = ?kindB && ?kindA != sec:event-limit && ?vA != ?vB) ||
+           (?kindA = sec:event-fixed && ?kindB = sec:event-last-affected))
+  } AS ?ambiguous)
+  BIND(?ambiguous || EXISTS {
+    ?range sec:hasRangeEvent ?a, ?b . ?a sec:eventType ?kind . ?b sec:eventType ?kind .
+    FILTER(!sameTerm(?a, ?b))
+  } AS ?separate)
+  { BIND(true AS ?intervalRow) }
+  UNION { ?range sec:affectedVersionString ?separateVersion }
+  UNION { ?range sec:hasRangeEvent ?sourceEvent . ?sourceEvent sec:eventType ?eventType ; sec:eventVersion ?eventVersion }
+  UNION { ?range sec:limitEvent ?separateLimit .
+          FILTER NOT EXISTS { ?range sec:hasRangeEvent ?cap . ?cap sec:eventType sec:event-limit ; sec:eventVersion ?separateLimit } }
+  FILTER((BOUND(?intervalRow) && !?ambiguous && (!?separate ||
+           EXISTS { ?range (sec:lowerBound|sec:upperBound) ?bound } ||
+           EXISTS { ?range sec:hasRangeEvent/sec:eventType ?kind . FILTER(?kind != sec:event-limit) })) ||
+         (BOUND(?separateVersion) && ?separate) || (BOUND(?separateLimit) && ?ambiguous) ||
+         (BOUND(?sourceEvent) && (?ambiguous || EXISTS {
+           ?range sec:hasRangeEvent ?other . ?other sec:eventType ?eventType . FILTER(!sameTerm(?other, ?sourceEvent)) })))
   OPTIONAL {
-    ?event sec:eventType sec:event-introduced ;
-           sec:eventVersion ?introducedVersion .
+    ?range sec:hasRangeEvent ?unpairedEvent .
+    FILTER(?ambiguous && ?eventType != sec:event-limit && sameTerm(?unpairedEvent, ?sourceEvent))
+  }
+  OPTIONAL { ?range sec:affectedVersionString ?ordinaryVersion . FILTER(BOUND(?intervalRow) && !?separate) }
+  BIND(COALESCE(?separateVersion, ?ordinaryVersion) AS ?listedVersion)
+  OPTIONAL {
+    { ?range sec:lowerBound ?lower . OPTIONAL { ?range sec:lowerBoundInclusive ?lowerInclusive } }
+    UNION { ?range sec:hasRangeEvent ?intro .
+            ?intro sec:eventType sec:event-introduced ; sec:eventVersion ?lower .
+            FILTER NOT EXISTS { ?range sec:lowerBound ?canonical }
+            BIND(true AS ?lowerInclusive) }
+    FILTER(BOUND(?intervalRow))
   }
   OPTIONAL {
-    ?event sec:eventType sec:event-fixed ;
-           sec:eventVersion ?fixedVersion .
+    { ?range sec:upperBound ?upper . OPTIONAL { ?range sec:upperBoundInclusive ?upperInclusive } }
+    UNION { ?range sec:hasRangeEvent ?end . ?end sec:eventType ?endType ; sec:eventVersion ?upper .
+            FILTER(?endType IN (sec:event-fixed, sec:event-last-affected))
+            FILTER NOT EXISTS { ?range sec:upperBound ?canonical }
+            BIND(?endType = sec:event-last-affected AS ?upperInclusive) }
+    FILTER(BOUND(?intervalRow))
   }
+  OPTIONAL {
+    { ?range sec:limitEvent ?oneLimit }
+    UNION { ?range sec:hasRangeEvent ?cap . ?cap sec:eventType sec:event-limit ; sec:eventVersion ?oneLimit }
+    FILTER(BOUND(?intervalRow) && NOT EXISTS {
+      ?range sec:hasRangeEvent ?otherCap . ?otherCap sec:eventType sec:event-limit ; sec:eventVersion ?otherLimit .
+      FILTER(?otherLimit != ?oneLimit)
+    })
+  }
+  BIND(IF(BOUND(?sourceEvent) && ?eventType = sec:event-limit, ?eventVersion,
+          COALESCE(?oneLimit, ?separateLimit)) AS ?limit)
 }
 ```
 
-**Expected Columns:** introducedVersion (string or UNDEF), fixedVersion (string or UNDEF)
+Canonical intervals and uniquely determined legacy endpoints supply the bounds. Repeated witnesses of the same endpoint and distinct limits appear on separate `?sourceEvent` rows alongside that interval. For ambiguous boundary facts, `?unpairedEvent` identifies each source boundary and range-scoped listed versions have their own rows. A missing boundary or limit stays unspecified. Recover exact Maven intervals using the source record and its version comparator as described in CQ-SEC-03. The identifier parameter also accepts an OSV identifier or exact alias.
 
-**Exercises:** sec:AffectedRange, sec:RangeEvent, sec:eventType, sec:eventVersion, sec:rangeType
-
-**Note:** Filters to ECOSYSTEM and SEMVER range types only — GIT ranges contain commit hashes, not version strings. Determining whether a specific version X.Y.Z falls within an affected range requires version comparison logic outside SPARQL. The query returns range boundaries; the consumer interprets them.
-
-**Status:** PASS (after Phase 1 + P2)
+**Status:** ANSWER-TESTED
 
 ---
 
@@ -2179,6 +2458,195 @@ WHERE {
 
 ---
 
+### CQ-MVN-09: Resolved Runtime Range Matches
+
+**Question:** Which Maven roots selected a concrete dependency in an advisory range for CVE-2022-42003 on their runtime classpath?
+
+```sparql
+PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
+PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+PREFIX maven: <https://purl.org/packagegraph/ontology/maven#>
+
+SELECT DISTINCT ?root ?resolution ?resolver ?resolutionSnapshot ?package ?scope ?range ?match
+WHERE {
+  ?vuln (sec:cveId|sec:cveEntity/sec:cveId|sec:osvId|sec:aliasId) "CVE-2022-42003" ; sec:hasAffectedRange ?range .
+  ?match a sec:RangeMatch ; sec:matchedRange ?range ; sec:matchedPackage ?package .
+  ?resolution pkg:resolvedForRoot ?root ;
+              pkg:resolvedByMethod ?resolver ; pkg:resolvedAgainstSnapshot ?resolutionSnapshot ;
+              pkg:resolutionScope maven:RuntimeClasspath ; pkg:hasResolvedEdge ?edge .
+  ?root a maven:MavenArtifact .
+  FILTER NOT EXISTS { ?resolution pkg:resolutionScope ?otherScope . FILTER(?otherScope != maven:RuntimeClasspath) }
+  ?edge pkg:resolvedTo ?package ; pkg:effectiveScope ?scope .
+  VALUES ?scope { "compile" "runtime" }
+}
+```
+
+Each row has a membership witness in one root's declared project runtime classpath, including partial captures. A plugin can have a runtime dependency of its own, so the run must identify the classpath as well as the effective scope of the edge. A common intermediate artifact cannot introduce another root's edges. To verify a supplied inventory, validate its shapes and run `python -m packagegraph.resolutions inventory.ttl`. The latter checks that every selected edge is reachable from its own root, including graphs with cycles. Test, provided and unknown scopes cannot answer this classpath question. The returned root is a candidate for investigation. CQ-MVN-11 records what a complete or partial runtime run establishes for an exact dependency. Deployment and final-file status require separate observations.
+
+**Status:** ANSWER-TESTED
+
+---
+
+### CQ-MVN-10: All Reported Vulnerabilities for a Maven Artifact
+
+**Question:** Which vulnerability resources and available identifiers refer to the Jackson Databind coordinate?
+
+```sparql
+PREFIX sec: <https://purl.org/packagegraph/ontology/security#>
+PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+PREFIX mvn: <https://purl.org/packagegraph/ontology/maven#>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+
+SELECT DISTINCT ?vuln ?identifier
+WHERE {
+  {
+    ?vuln sec:hasAffectedRange ?range .
+    {
+      ?range (sec:affectsPurl|sec:affectsIdentity/pkg:purl) ?purl .
+      FILTER(STR(?purl) = "pkg:maven/com.fasterxml.jackson.core/jackson-databind")
+    } UNION {
+      ?range (sec:affectsPackageName|sec:affectsIdentity/pkg:identityName) "com.fasterxml.jackson.core:jackson-databind" ;
+             sec:affectsEcosystem/(owl:sameAs|^owl:sameAs|skos:exactMatch|^skos:exactMatch)* mvn:MavenEcosystem .
+      FILTER NOT EXISTS { ?range (sec:affectsPurl|sec:affectsIdentity/pkg:purl) ?canonical }
+    }
+  } UNION {
+    { ?vuln sec:affectsPackage ?identity }
+    UNION { ?assessment a sec:AttributedAssessment ; sec:assessesVulnerability ?vuln ; sec:assessmentSubject ?build .
+            ?build pkg:isVersionOf ?identity . }
+    { ?identity pkg:purl ?idPurl . FILTER(STR(?idPurl) = "pkg:maven/com.fasterxml.jackson.core/jackson-databind") }
+    UNION { ?identity pkg:identityName "com.fasterxml.jackson.core:jackson-databind" ; pkg:upstreamEcosystem/(owl:sameAs|^owl:sameAs|skos:exactMatch|^skos:exactMatch)* mvn:MavenEcosystem .
+            FILTER NOT EXISTS { ?identity pkg:purl ?stronger } }
+  }
+  OPTIONAL { ?vuln (sec:cveId|sec:cveEntity/sec:cveId|sec:osvId|sec:aliasId) ?identifier }
+}
+```
+
+The unit is the vulnerability resource. Eligible sources are package-scoped ranges, direct identity reports and attributed assessments of a concrete release of that identity. The inclusion of a record says the source refers to the coordinate. A shared version literal or version resource alone cannot establish the package identity. An IRI with multiple identifiers produces multiple identifier rows. Group by the resource when counting, and state any policy for merging records from different databases. A vulnerability remains eligible when no CVE has been assigned. For a legacy coordinate, link the ecosystem IRI to the canonical Maven ecosystem before running an identity-level query.
+
+**Status:** ANSWER-TESTED
+
+---
+
+### CQ-MVN-11: Presence of an Exact Release in a Maven Runtime Classpath
+
+**Question:** For each requested Maven root at one snapshot, what does each resolver run establish about selection of a particular concrete dependency?
+
+```sparql
+PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+PREFIX mvn: <https://purl.org/packagegraph/ontology/maven#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+
+SELECT ?root ?snapshot ?candidate ?resolution ?resolver ?complete ?source
+       (IF(MAX(?selected) = 1, "selected",
+           IF(COALESCE(?complete, false) && BOUND(?source) && MAX(?unresolved) = 0,
+              "absent", "unknown")) AS ?finding)
+WHERE {
+  {
+    SELECT ?root ?snapshot ?candidate ?resolution ?resolver ?complete ?source ?edge ?endpoint ?scope
+           (COUNT(DISTINCT ?requestedKey) AS ?requestedCount)
+           (COUNT(DISTINCT ?observedKey) AS ?observedCount) (COUNT(DISTINCT ?key) AS ?identifiers)
+           (COUNT(DISTINCT ?mavenRelease) AS ?releases) (COUNT(DISTINCT ?variant) AS ?variants)
+           (COUNT(DISTINCT ?physicalVariant) AS ?physicalVariants) (MAX(IF(?conflict, 1, 0)) AS ?conflicts)
+    WHERE {
+      { SELECT ?root ?snapshot ?candidate WHERE {
+        VALUES (?population ?snapshot ?candidate) {
+          (<https://purl.org/packagegraph/ontology/examples#root-population>
+           <https://purl.org/packagegraph/ontology/examples#impact-snapshot>
+           <https://purl.org/packagegraph/ontology/examples#databind-2.13.3>)
+        }
+        ?population prov:hadMember ?root . ?root a mvn:MavenArtifact .
+      } }
+      OPTIONAL {
+        ?resolution pkg:resolvedForRoot ?root ; pkg:resolutionScope mvn:RuntimeClasspath ;
+                    pkg:resolvedAgainstSnapshot ?snapshot ; pkg:resolvedByMethod ?resolver .
+        OPTIONAL { ?resolution pkg:resolutionComplete ?complete }
+        OPTIONAL { ?resolution prov:wasDerivedFrom ?source . FILTER(isIRI(?source) && ?source != ?resolution) }
+        OPTIONAL {
+          ?resolution pkg:hasResolvedEdge ?edge .
+          OPTIONAL { ?edge pkg:resolvedTo ?endpoint }
+          OPTIONAL { ?edge pkg:effectiveScope ?scope }
+        }
+      }
+
+      # Compute a comparable Maven identifier for each side of this edge.
+      VALUES ?side { "requested" "observed" }
+      BIND(IF(?side = "requested" || !BOUND(?endpoint), ?candidate, ?endpoint) AS ?artifact)
+      ?artifact (owl:sameAs|^owl:sameAs)* ?description .
+      OPTIONAL { ?description pkg:purl ?purl }
+      OPTIONAL {
+        ?description mvn:groupId ?group ; mvn:artifactId ?name ; pkg:hasVersion/pkg:versionString ?version ;
+                  mvn:packaging ?type ; mvn:classifier ?classifier .
+        BIND(CONCAT("pkg:maven/", ENCODE_FOR_URI(?group), "/", ENCODE_FOR_URI(?name),
+                    "@", ENCODE_FOR_URI(?version),
+                    IF(?classifier = "", "", CONCAT("?classifier=", ENCODE_FOR_URI(?classifier))),
+                    IF(?type = "jar", "", CONCAT(IF(?classifier = "", "?", "&"), "type=", ENCODE_FOR_URI(?type))))
+             AS ?native)
+      }
+      OPTIONAL {
+        ?description pkg:isVersionOf/pkg:purl ?identityPurl ; pkg:hasVersion/pkg:versionString ?v .
+        FILTER(REGEX(STR(?identityPurl), "^pkg:maven/[^@?#]+/[^/@?#]+([?][^#]+)?(#.+)?$"))
+        BIND(REPLACE(STR(?identityPurl), "^([^?#]+)(.*)$",
+                     CONCAT("$1@", REPLACE(REPLACE(ENCODE_FOR_URI(?v), "%2F", "/"), "%3A", ":"), "$2")) AS ?release)
+      }
+      BIND(COALESCE(STR(?purl), ?release, REPLACE(REPLACE(?native, "%2F", "/"), "%3A", ":")) AS ?identifier)
+      BIND(STRBEFORE(CONCAT(?identifier, "#"), "#") AS ?coordinate)
+      BIND(REPLACE(?coordinate, "[?].*$", "") AS ?gav)
+      BIND(IF(REGEX(?coordinate, "[?&]classifier="),
+              REPLACE(?coordinate, "^.*[?&]classifier=([^&]+).*$", "$1"), "") AS ?artifactClassifier)
+      BIND(IF(REGEX(?coordinate, "[?&]type="),
+              REPLACE(?coordinate, "^.*[?&]type=([^&]+).*$", "$1"), "jar") AS ?artifactType)
+      # Compare each available native field with the proposed identifier, including fields on aliases.
+      BIND(EXISTS {
+        ?artifact (owl:sameAs|^owl:sameAs)* ?record .
+        { ?record ?field ?raw . VALUES ?field { mvn:groupId mvn:artifactId mvn:classifier mvn:packaging } }
+        UNION { ?record pkg:hasVersion/pkg:versionString ?raw . BIND(pkg:versionString AS ?field) }
+        BIND(REPLACE(REPLACE(ENCODE_FOR_URI(?raw), "%2F", "/"), "%3A", ":") AS ?stated)
+        FILTER((?field = mvn:groupId && ?stated != REPLACE(STRBEFORE(?gav, "@"), "^pkg:maven/(.+)/[^/]+$", "$1")) ||
+               (?field = mvn:artifactId && ?stated != REPLACE(STRBEFORE(?gav, "@"), "^.*/", "")) ||
+               (?field = pkg:versionString && ?stated != STRAFTER(?gav, "@")) ||
+               (?field = mvn:classifier && ?stated != ?artifactClassifier) || (?field = mvn:packaging && ?stated != ?artifactType))
+      } AS ?conflict)
+      # Compare full PURLs for presence. Compare Maven coordinates for a proven difference.
+      BIND(IF(REGEX(?identifier, "^pkg:maven/[^@?#]+/[^/@?#]+@[^@?#]+([?][^#]+)?(#.+)?$"),
+              REPLACE(?identifier, "[?&]type=jar(#|$)", "$1"), ?unbound) AS ?key)
+      BIND(IF(BOUND(?key), ?gav, ?unbound) AS ?mavenRelease)
+      BIND(CONCAT(?mavenRelease, "|", ?artifactClassifier, "|", ?artifactType) AS ?variant)
+      # These standard Maven types use their type name as the file extension and supply no classifier.
+      # Other type handlers can select the same JAR under different type names.
+      BIND(IF(?artifactType IN ("jar", "war", "ear", "rar", "pom"), ?variant, ?unbound) AS ?physicalVariant)
+      BIND(IF(?side = "requested", ?key, ?unbound) AS ?requestedKey)
+      BIND(IF(?side = "observed", ?key, ?unbound) AS ?observedKey)
+    }
+    GROUP BY ?root ?snapshot ?candidate ?resolution ?resolver ?complete ?source ?edge ?endpoint ?scope
+  }
+  BIND(COALESCE(?scope IN ("compile", "runtime"), false) AS ?runtime)
+  BIND(BOUND(?endpoint) && EXISTS { ?candidate (owl:sameAs|^owl:sameAs)* ?endpoint } AS ?same)
+  BIND(?runtime && BOUND(?endpoint) && ?conflicts = 0 && ?requestedCount = 1 && ?observedCount = 1 AS ?comparable)
+  BIND(IF(?same && ?conflicts = 0 && ?variants <= 1, NOT EXISTS {
+    { ?candidate (owl:sameAs|^owl:sameAs)*/mvn:groupId ?a, ?b }
+    UNION { ?candidate (owl:sameAs|^owl:sameAs)*/mvn:artifactId ?a, ?b }
+    UNION { ?candidate (owl:sameAs|^owl:sameAs)*/mvn:packaging ?a, ?b }
+    UNION { ?candidate (owl:sameAs|^owl:sameAs)*/mvn:classifier ?a, ?b }
+    UNION { ?candidate (owl:sameAs|^owl:sameAs)*/pkg:hasVersion/pkg:versionString ?a, ?b }
+    FILTER(?a != ?b)
+  }, false) AS ?consistentAlias)
+  BIND(IF((?runtime && ?consistentAlias) || (?comparable && ?identifiers = 1 && !?same), 1, 0) AS ?selected)
+  BIND(?comparable && !?same && (?releases = 2 || ?physicalVariants = 2) AS ?different)
+  BIND(IF(BOUND(?edge) && ?selected = 0 && !?different, 1, 0) AS ?unresolved)
+}
+GROUP BY ?root ?snapshot ?candidate ?resolution ?resolver ?complete ?source
+```
+
+Bind the requested concrete dependency, root population and resolver snapshot. A matching compile or runtime edge proves selection even in a partial capture. The query recognizes the same RDF resource, explicit `owl:sameAs` links, and matching versioned Maven artifact identifiers. A concrete versioned PURL or a canonical Maven identity PURL together with the selected version identifies the release. Both retain qualifiers. A full native coordinate supplies group ID, artifact ID, version, packaging and classifier, with an empty classifier denoting the primary artifact. Check supplied PURLs with `python -m packagegraph.purls inventory.ttl`.
+
+Absence requires a validated, complete project runtime capture with source evidence. Every selected endpoint must be distinguishable from the requested artifact, or the capture must be empty. Conflicting coordinates, including those on explicitly linked aliases, leave the result unknown. A version alone or a difference only in repository metadata is also inconclusive. Some Maven type names select the same file extension and classifier. For example, both `maven-plugin` and `jar` can select the primary JAR. Each resolver run keeps its own finding. A negative finding for an entire advisory additionally requires classification of all relevant selected artifacts.
+
+**Status:** ANSWER-TESTED
+
+---
+
 ## Domain: Package Identity (PID)
 
 ### CQ-PID-01: High-Confidence Cross-Ecosystem Matches
@@ -2221,9 +2689,11 @@ ORDER BY DESC(?confidence)
 
 ## Domain: Software Classification (CLASS)
 
-### CQ-CLASS-01: Web Frameworks with Unpatched CVEs
+<a id="cq-class-01-web-frameworks-with-unpatched-cves"></a>
 
-**Question:** Which packages classified as web frameworks (role:framework + domain:web-development) have unpatched CVEs?
+### CQ-CLASS-01: Web Framework CVEs Without a Recorded Advisory
+
+**Question:** Which identities classified as web frameworks are linked to a CVE for which this graph contains no advisory?
 
 **SPARQL:**
 ```sparql
@@ -2261,15 +2731,14 @@ ORDER BY DESC(?cvssScore)
 - `sec:affectsPackage` already targets the identity, so no join through the
   project hub is needed. The earlier form also depended on
   `pkg:hasUpstreamProject`, which is deprecated and emitted by no producer.
-- To report the upstream project instead of the identity name, join through the
-  repository: `?identity pkg:upstreamRepository ?repo . ?upstream
-  pkg:projectRepository ?repo ; pkg:projectName ?projectName .`
+- To report an attributed upstream project, use
+  `?upstream pkg:ecosystemPackage ?identity ; pkg:projectName ?projectName .`
+  A repository URL alone leaves the project undetermined.
 
 **Status:** PASS (empty result) — verified 2026-09-22. The pattern is
 satisfiable: 31 identities carry both `role-framework` and
 `domain-web-development`, and 5 of their CVEs resolve (all on `express`). All 5
-are addressed by an advisory, so the unpatched filter correctly yields zero
-rows. An empty result here means "no unpatched CVEs", not "query broken".
+had an advisory recorded, so the query returned zero rows. The patch status of individual framework builds requires separate evidence.
 
 ---
 
@@ -2305,9 +2774,11 @@ ORDER BY ?facetLabel DESC(?count)
 
 ## Domain: Exploit Risk Assessment (ERA)
 
-### CQ-ERA-01: EPSS-Ranked Unpatched Vulnerabilities
+<a id="cq-era-01-epss-ranked-unpatched-vulnerabilities"></a>
 
-**Question:** Which unpatched vulnerabilities affecting Fedora 43 have an EPSS probability > 0.5?
+### CQ-ERA-01: EPSS-Ranked Candidates Without a Recorded Advisory Link
+
+**Question:** Which Fedora 43 candidate builds have an associated vulnerability with an EPSS probability above 0.5 and no recorded advisory linking both?
 
 **SPARQL:**
 ```sparql
@@ -2341,7 +2812,7 @@ WHERE {
     FILTER(?newerDate > ?epssDate)
   }
 
-  # Not patched
+  # No advisory in this dataset links both the build and vulnerability.
   FILTER NOT EXISTS {
     ?advisory sec:addressesVulnerability ?vuln ;
               sec:advisoryForPackage ?package .
@@ -2807,32 +3278,27 @@ ORDER BY ?vendor
 
 ## Summary Statistics
 
-| Domain | CQ Count | PASS | ONTOLOGY-COMPLETE | ADVISORY-SIDE | BLOCKED | OTHER |
-|--------|----------|------|-------------------|---------------|---------|-------|
-| Package Management (PM) | 11 | 11 | 0 | 0 | 0 | 0 |
-| Dependency Analysis (DEP) | 5 | 5 | 0 | 0 | 0 | 0 |
-| Licensing (LIC) | 3 | 3 | 0 | 0 | 0 | 0 |
-| Security / Vulnerability (SEC) | 8 | 8 | 0 | 0 | 0 | 0 |
-| Package Identity (PID) | 1 | 0 | 1 | 0 | 0 | 0 |
-| Software Classification (CLASS) | 2 | 0 | 0 | 0 | 2 | 0 |
-| Exploit Risk Assessment (ERA) | 2 | 0 | 2 | 0 | 0 | 0 |
-| Temporal Analysis (TEMP) | 3 | 3 | 0 | 0 | 0 | 0 |
-| Supply Chain Risk (SCR) | 10 | 5 | 0 | 3 | 2 | 0 |
-| Cross-Distribution Analysis (XD) | 5 | 4 | 0 | 0 | 1 | 0 |
-| Provenance / Build (PROV) | 4 | 3 | 0 | 0 | 0 | 1 |
-| Repository / VCS (VCS) | 2 | 1 | 0 | 0 | 1 | 0 |
-| Package Set (SET) | 1 | 1 | 0 | 0 | 0 | 0 |
-| Ecosystem-Specific (ECO) | 3 | 3 | 0 | 0 | 0 | 0 |
-| Maven Ecosystem (MVN) | 8 | 5 | 0 | 0 | 0 | 3 |
-| Rebuild Tracking (RB) | 10 | 10 | 0 | 0 | 0 | 0 |
-| **TOTAL** | **78** | **62** | **3** | **3** | **6** | **4** |
+| Domain | CQs | ANSWER-TESTED | PASS | ONTOLOGY-COMPLETE | ADVISORY-SIDE | BLOCKED | OTHER |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Package Management (PM) | 11 | 1 | 10 | 0 | 0 | 0 | 0 |
+| Dependency Analysis (DEP) | 5 | 1 | 4 | 0 | 0 | 0 | 0 |
+| Licensing (LIC) | 3 | 0 | 3 | 0 | 0 | 0 | 0 |
+| Security / Vulnerability (SEC) | 14 | 10 | 4 | 0 | 0 | 0 | 0 |
+| Package Identity (PID) | 1 | 0 | 0 | 1 | 0 | 0 | 0 |
+| Software Classification (CLASS) | 2 | 0 | 1 | 0 | 0 | 1 | 0 |
+| Exploit Risk Assessment (ERA) | 2 | 0 | 0 | 2 | 0 | 0 | 0 |
+| Temporal Analysis (TEMP) | 3 | 0 | 3 | 0 | 0 | 0 | 0 |
+| Supply Chain Risk (SCR) | 10 | 0 | 5 | 0 | 3 | 2 | 0 |
+| Cross-Distribution Analysis (XD) | 5 | 0 | 4 | 0 | 0 | 1 | 0 |
+| Provenance / Build (PROV) | 4 | 0 | 3 | 0 | 0 | 0 | 1 |
+| Repository / VCS (VCS) | 2 | 0 | 1 | 0 | 0 | 1 | 0 |
+| Package Set (SET) | 1 | 0 | 1 | 0 | 0 | 0 | 0 |
+| Ecosystem-Specific (ECO) | 3 | 1 | 2 | 0 | 0 | 0 | 0 |
+| Maven Ecosystem (MVN) | 11 | 5 | 3 | 0 | 0 | 0 | 3 |
+| Rebuild Tracking (RB) | 10 | 0 | 10 | 0 | 0 | 0 | 0 |
+| **Total** | 87 | 18 | 54 | 3 | 3 | 5 | 4 |
 
-**Count basis:** 77 `### CQ-*` entries, each with its own SPARQL block (PM includes the
-`CQ-PM-03b` UNION variant alongside `CQ-PM-03`). Counts are derived mechanically from the
-`**Status:**` line of each entry. OTHER covers 3 MVN entries marked NEW and 1 PROV entry
-marked PARTIAL.
-
-**Note:** PASS, ONTOLOGY-COMPLETE, ADVISORY-SIDE SATISFIED, and BLOCKED are mutually exclusive statuses. PASS means vocabulary supports the query and data sources are expected to be available. ONTOLOGY-COMPLETE means the ontology and an enricher both exist but the enricher has not been run against production. ADVISORY-SIDE SATISFIED means the advisory half of a two-sided join is populated but the vulnerability side is not. BLOCKED means a required data source is formally unsupported. See Status Vocabulary below.
+Each row counts the status recorded on a published question. OTHER includes NEW and PARTIAL. ANSWER-TESTED measures behavior against known answers. Live coverage depends on the producers and inventories used in the study.
 
 ---
 
@@ -2842,6 +3308,7 @@ CQ statuses use the following terms. Platform reports should use the same vocabu
 
 | Status | Meaning |
 |--------|---------|
+| **ANSWER-TESTED** | The published query passes exact answer-set checks on controlled examples, including excluded and unresolved controls where applicable. |
 | **PASS** | The ontology vocabulary supports the query and data sources for all required properties are expected to be available or already populated. Does not guarantee end-to-end execution against production — use the validation harness for that. |
 | **ONTOLOGY-COMPLETE** | The ontology vocabulary is complete and an enricher exists in the platform repo (pg-collect) that emits the required triples, but the enricher has not yet been run against production data. Unblocking is a pipeline-operations task, not an ontology task. |
 | **ADVISORY-SIDE SATISFIED** | Two-sided CQ where advisory-side data is populated (e.g., `advisoryForPackage`, `advisoryDate`), but vulnerability-side prerequisites (`publishedDate`, `hasCVSSScore`, `hasAffectedRange`) are not yet available for the relevant ecosystem. |
@@ -2850,7 +3317,7 @@ CQ statuses use the following terms. Platform reports should use the same vocabu
 
 **Two-sided CQs:** CQs that join advisory data with vulnerability data (TEMP-01, SCR-06, SCR-07, SCR-09) require BOTH sides to be satisfied before claiming PASS. Advisory-side progress (e.g., "1,822 advisoryForPackage links loaded") does not constitute end-to-end CQ support if the vulnerability side is missing.
 
-**Vulnerability-only CQs:** CQs that operate entirely on the vulnerability/affected-range model (SEC-01) are not helped by advisory collector improvements. Do not credit advisory work to these CQs.
+**Vulnerability evidence.** SEC-03 reads published range constraints. SEC-01 requires a comparator's positive observation for a concrete package. SEC-09 requires an attributable product assessment. An advisory-to-package link alone supplies none of these three claims.
 
 ---
 
@@ -2858,19 +3325,19 @@ CQ statuses use the following terms. Platform reports should use the same vocabu
 
 CQ answers may come from joins across triples populated by different collectors and enrichers. This is expected and valid.
 
-**Canonical vulnerability identity:** Shared CVE URIs are the integration backbone. A single vulnerability entity may be enriched from multiple sources — one providing canonical metadata (`sec:cveId`, `sec:publishedDate`, `sec:hasCVSSScore`), another providing affected-range data (`sec:hasAffectedRange`, `sec:affectsEcosystem`), and a third providing advisory linkage (`sec:advisoryForPackage`, `sec:advisoryDate`). The ontology does not prescribe which named graphs these triples reside in — that is platform infrastructure.
+Use the vulnerability resource as the join key. A CVE can be recorded directly, through a CVE identifier entity, or as an alias. Some published records have an OSV or GHSA identifier only. An advisory can name several vulnerabilities and packages. Product status needs a claim identifying the exact vulnerability and subject together.
 
-**CQ satisfaction rule:** A CQ is satisfied when the required predicates exist and join correctly — regardless of which collector or enricher contributed each predicate. For two-sided CQs (TEMP-01, SCR-06, SCR-07, SCR-09):
+For questions joining publication and advisory data, the evidence may come from several producers.
 
 - Advisory-side data may come from one collector (e.g., RPM updateinfo)
 - Publication/CVSS metadata may come from a different source (e.g., NVD, OSV)
-- This is valid as long as both sides reference the same vulnerability entity via shared CVE URI
+- The records must refer to the same vulnerability. A product-specific conclusion additionally requires evidence for that product.
 
-**Evidence rubric:** The validation harness checks predicate presence and join completeness across the queryable dataset. It does not require all predicates to originate from a single collector.
+Predicate and join checks establish data availability. The answer-level regression additionally checks that controls with nearly identical facts receive different results when the research question requires it.
 
-**Graph model requirement:** All CQ SPARQL queries assume a **union default graph** — they use no `GRAPH` clauses. The Fuseki dataset must be configured with `tdb2:unionDefaultGraph true` so that triples in named graphs (used for lifecycle management: load, drop, reload per distribution) are queryable through the default graph. Named graphs serve data management, not query scoping. CQs that need provenance ("which collector produced this triple?") should use the `DataSnapshot` class, not graph URIs.
+The impact queries can read a union default graph. They preserve named resolution, inventory, measurement and assessment resources at the joins. Other CQs that specify `GRAPH` clauses require the named graphs they select.
 
-**Source provenance:** Source attribution is not tracked at the property level in v1. If source-level trust analysis becomes a requirement, a lightweight provenance pattern can be added without schema changes.
+Qualified assessments and range matches use `prov:wasAttributedTo` and `prov:wasDerivedFrom`. Follow these links to identify the issuer and supporting observations. A snapshot records what inputs were considered and when.
 
 ---
 
@@ -2950,12 +3417,6 @@ The following CQs can be validated against local example files without Fuseki:
 
 ## Evaluation Criteria
 
-A competency question is considered **passed** if:
-1. The SPARQL query is syntactically valid
-2. The query executes without error against production data
-3. The query returns results matching the expected column schema
-4. The results are semantically correct (verified against domain truth)
+**PASS** records a structural assessment of the vocabulary and query. **ANSWER-TESTED** additionally requires executing the published query on identified evidence and comparing the returned bindings with a known answer set. Include a positive witness, a plausible false positive, and a partial or missing observation when the question distinguishes an unknown outcome. An empty graph, a successful parse or a matching set of column names provides no evidence of answer correctness.
 
-A competency question is **BLOCKED** if the query fails due to missing classes or properties that are in-scope for this ontology but not yet modeled.
-
-CQs are the specification. Schema changes are driven by CQ failures. A BLOCKED CQ is not a failure — it's a requirement.
+For a production result, record the input population, graph snapshot and applicable coverage separately. Disclose any required external operation, such as Maven version comparison, RPM EVR comparison or checking connectivity within a resolver run. A schema or entailment test and a known-answer fixture exercise different claims. A **BLOCKED** question identifies a missing prerequisite in its status entry.

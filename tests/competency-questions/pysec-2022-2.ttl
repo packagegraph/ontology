@@ -1,0 +1,39 @@
+# Range, event and lookup triples from pg-collect emit_vulnerability_triples at
+# packagegraph/platform 89c0e7f5fa95662ea0f4512acb6cd0246db92581, serialized as Turtle.
+# OSV JSON https://api.osv.dev/v1/vulns/PYSEC-2022-2, modified 2023-12-06T01:01:43.088680Z
+# SHA-256 d64ebf8f80095db6cefb09519b5db4819e7b7f1f67d70c18e8f4569426517013
+# https://github.com/pypa/advisory-database/blob/main/vulns/django/PYSEC-2022-2.yaml
+@prefix cve: <https://packagegraph.github.io/d/cve/> .
+@prefix eco: <https://packagegraph.github.io/d/ecosystem/> .
+@prefix pkg: <https://purl.org/packagegraph/ontology/core#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sec: <https://purl.org/packagegraph/ontology/security#> .
+
+cve:CVE-2021-45116 a sec:Vulnerability ;
+    rdfs:label "CVE-2021-45116" ;
+    sec:cveId "CVE-2021-45116" ;
+    sec:hasAffectedRange [ a sec:AffectedRange ;
+            sec:affectsEcosystem eco:pypi ;
+            sec:affectsPackageName "django" ;
+            sec:hasRangeEvent [ a sec:RangeEvent ;
+                    sec:eventType sec:event-fixed ;
+                    sec:eventVersion "3.2.11" ],
+                [ a sec:RangeEvent ;
+                    sec:eventType sec:event-introduced ;
+                    sec:eventVersion "2.2" ],
+                [ a sec:RangeEvent ;
+                    sec:eventType sec:event-fixed ;
+                    sec:eventVersion "2.2.26" ],
+                [ a sec:RangeEvent ;
+                    sec:eventType sec:event-introduced ;
+                    sec:eventVersion "3.2" ],
+                [ a sec:RangeEvent ;
+                    sec:eventType sec:event-fixed ;
+                    sec:eventVersion "4.0.1" ],
+                [ a sec:RangeEvent ;
+                    sec:eventType sec:event-introduced ;
+                    sec:eventVersion "4.0" ] ;
+            sec:rangeType sec:range-ecosystem ] .
+
+eco:pypi a pkg:Ecosystem ;
+    rdfs:label "PyPI" .

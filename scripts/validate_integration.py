@@ -14,6 +14,11 @@ import sys
 from pathlib import Path
 from rdflib import Graph
 
+# Support both python scripts/validate_*.py and imports from the repository.
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from packagegraph.resolutions import connectivity_errors
+
 INTEGRATION_TESTS = [
     {
         "name": "slsa-attestation",
@@ -53,6 +58,12 @@ def run_test(test):
             print(f"  SKIP {name}: missing {f}")
             return True
         data_g.parse(f, format="turtle")
+
+    errors = connectivity_errors(data_g)
+    if errors:
+        for error in errors:
+            print(f"  ✗ {name}: {error}")
+        return False
 
     # Build SHACL graph
     shacl_g = Graph()

@@ -4,7 +4,7 @@ Fix systematic anti-patterns across ecosystem modules.
 
 Applies the fixes documented in 2026-04-20-ecosystem-semantic-remediation.md:
 1. Subclass corrections (Package → BinaryPackage/SourcePackage)
-2. Sub-property remapping (dev/test deps → buildDependsOn, optional → suggests/recommends)
+2. Sub-property remapping for declared, build-time, optional and operational dependencies
 3. Taxonomy regression (deprecate string-based dependency type properties)
 4. Identity fragmentation annotations (link author/maintainer strings to PROV-O/FOAF)
 
@@ -40,16 +40,32 @@ SUBCLASS_FIXES = {
     "opkg": ("opkg:OpkgPackage", "pkg:BinaryPackage"),
 }
 
-# Sub-property remapping from plan
+# Keep repeat runs compatible with the phase-neutral core dependency hierarchy.
 SUBPROPERTY_FIXES = {
     "cargo": [("cargo:devDependsOn", "pkg:buildDependsOn")],
     "npm": [("npm:optionalDependsOn", "pkg:suggests"), ("npm:peerDependsOn", "pkg:recommends")],
     "pypi": [("pypi:extraDependsOn", "pkg:suggests")],
-    "rubygems": [("rubygems:developmentDependsOn", "pkg:buildDependsOn")],
-    "maven": [("maven:testDependency", "pkg:buildDependsOn"), ("maven:providedDependency", "pkg:recommends")],
-    "cran": [("cran:suggests", "pkg:suggests"), ("cran:enhances", "pkg:enhances")],
-    "hackage": [("hackage:testDependsOn", "pkg:buildDependsOn")],
-    "nix": [("nix:buildInputDependsOn", "pkg:buildDependsOn")],
+    "conda": [("conda:hostDependsOn", "pkg:dependencyRelation")],
+    "rubygems": [
+        ("rubygems:developmentDependsOn", "pkg:buildDependsOn"),
+        ("rubygems:developmentDependency", "pkg:dependencyRelation"),
+    ],
+    "maven": [
+        ("maven:compileDependency", "pkg:dependencyRelation"),
+        ("maven:testDependency", "pkg:dependencyRelation"),
+        ("maven:providedDependency", "pkg:dependencyRelation"),
+    ],
+    "cran": [
+        ("cran:suggests", "pkg:suggests"), ("cran:enhances", "pkg:enhances"),
+        ("cran:linkingTo", "pkg:buildDependsOn"),
+    ],
+    "hackage": [
+        ("hackage:testDependsOn", "pkg:buildDependsOn"), ("hackage:buildDepends", "pkg:buildDependsOn"),
+    ],
+    "nix": [
+        ("nix:buildInputDependsOn", "pkg:buildDependsOn"), ("nix:buildInputs", "pkg:dependencyRelation"),
+    ],
+    "nuget": [("nuget:frameworkDependency", "pkg:dependencyRelation")],
 }
 
 # Properties to deprecate (taxonomy regression)
@@ -90,6 +106,8 @@ def fix_module(module_name: str, file_path: Path, dry_run: bool = False) -> dict
 
             # Find current subPropertyOf
             for s, p, o in list(g.triples((prop_uri, RDFS.subPropertyOf, None))):
+                if o == new_parent_uri:
+                    continue
                 g.remove((s, p, o))
                 g.add((s, p, new_parent_uri))
                 changes["subproperty"] += 1

@@ -1,0 +1,370 @@
+@prefix IAO: <http://purl.obolibrary.org/obo/IAO_> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix oci: <https://purl.org/packagegraph/ontology/oci#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix pkg: <https://purl.org/packagegraph/ontology/core#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+oci:ImageIndex a owl:Class ;
+    rdfs:label "OCI image index"@en ;
+    IAO:0000115 "Multi-arch OCI Image Index (manifest list) grouping platform-specific ImageManifests by digest and platform descriptor."@en ;
+    rdfs:comment "Multi-arch image index (manifest list)"@en ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:subClassOf prov:Entity .
+
+oci:ImageManifest a owl:Class ;
+    rdfs:label "OCI image manifest"@en ;
+    IAO:0000115 "Single-platform OCI Image Manifest with digest, mediaType, config, and ordered layer descriptors; addressable via pkg:oci PURL."@en ;
+    rdfs:comment "Single-platform image manifest"@en ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:subClassOf prov:Entity .
+
+oci:ImageLayer a owl:Class ;
+    rdfs:label "OCI image layer"@en ;
+    IAO:0000115 "A content-addressed filesystem changeset that may occur in multiple manifests and at multiple positions."@en ;
+    rdfs:comment "The blob digest identifies the stored bytes. Each manifest records its own positions through LayerDescriptor."@en ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:subClassOf prov:Entity .
+
+oci:imageDigest a owl:DatatypeProperty ;
+    rdfs:label "image digest"@en ;
+    IAO:0000115 "The content digest over the serialized bytes of the platform image manifest."@en ;
+    rdfs:comment "The manifest's referenced configuration blob has its own configDigest."@en ;
+    rdfs:domain oci:ImageManifest ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:string .
+
+oci:indexDigest a owl:DatatypeProperty ;
+    rdfs:label "index digest"@en ;
+    IAO:0000115 "The content digest over the serialized bytes of the image index itself."@en ;
+    rdfs:comment "Each referenced platform manifest has its own imageDigest."@en ;
+    rdfs:seeAlso <https://specs.opencontainers.org/image-spec/descriptor/> ;
+    rdfs:domain oci:ImageIndex ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:string .
+
+oci:platformOs a owl:DatatypeProperty ;
+    rdfs:label "platform OS"@en ;
+    IAO:0000115 "OS for this manifest/layer (e.g. linux, windows)."@en ;
+    rdfs:comment "Platform OS"@en ;
+    rdfs:domain oci:ImageManifest ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:string .
+
+oci:platformArch a owl:DatatypeProperty ;
+    rdfs:label "platform architecture"@en ;
+    IAO:0000115 "Architecture for this manifest (e.g. amd64, arm64)."@en ;
+    rdfs:comment "Platform architecture"@en ;
+    rdfs:domain oci:ImageManifest ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:string .
+
+oci:parentLayer a owl:ObjectProperty ;
+    owl:deprecated true ;
+    rdfs:label "parent layer"@en ;
+    IAO:0000115 "Predecessor layer in the ordered stack."@en ;
+    rdfs:comment "Legacy predecessor on a blob. Read the descriptor indices within a single manifest to determine its stack."@en ;
+    rdfs:domain oci:ImageLayer ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range oci:ImageLayer .
+
+oci:layerIndex a owl:DatatypeProperty ;
+    owl:deprecated true ;
+    rdfs:label "layer index"@en ;
+    IAO:0000115 "Zero-based order index of the layer in its manifest."@en ;
+    rdfs:comment "Legacy position on a blob. New records place the position on a manifest's LayerDescriptor."@en ;
+    rdfs:domain oci:ImageLayer ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:integer .
+
+oci:diffId a owl:DatatypeProperty ;
+    rdfs:label "diff ID"@en ;
+    IAO:0000115 "Uncompressed layer diffId (sha256:...). Distinguish from compressed digest."@en ;
+    rdfs:comment "Uncompressed diffId"@en ;
+    rdfs:domain oci:ImageLayer ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:string .
+
+oci:compressedDigest a owl:DatatypeProperty ;
+    rdfs:label "compressed digest"@en ;
+    IAO:0000115 "Digest of the layer blob bytes recorded by the manifest descriptor, including compression when present."@en ;
+    rdfs:comment "Digest of the stored layer blob"@en ;
+    rdfs:domain oci:ImageLayer ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:string .
+
+oci:layerMediaType a owl:DatatypeProperty ;
+    rdfs:label "layer media type"@en ;
+    IAO:0000115 "OCI mediaType for this layer."@en ;
+    rdfs:comment "Layer media type"@en ;
+    rdfs:domain oci:ImageLayer ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:string .
+
+oci:hasManifest a owl:ObjectProperty ;
+    rdfs:label "has manifest"@en ;
+    IAO:0000115 "Index has a platform manifest entry."@en ;
+    rdfs:comment "Index contains manifest"@en ;
+    rdfs:domain oci:ImageIndex ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range oci:ImageManifest .
+
+oci:hasLayer a owl:ObjectProperty ;
+    rdfs:label "has layer"@en ;
+    IAO:0000115 "A layer blob used by this manifest at one or more positions."@en ;
+    rdfs:comment "This membership projection also reads legacy data. Use hasLayerDescriptor and descriptorIndex for order and multiplicity."@en ;
+    rdfs:domain oci:ImageManifest ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range oci:ImageLayer ;
+    owl:propertyChainAxiom ( oci:hasLayerDescriptor oci:descriptorLayer ) .
+
+oci:LayerDescriptor a owl:Class ;
+    rdfs:label "manifest layer descriptor"@en ;
+    IAO:0000115 "One entry in a manifest's layers array, recording its zero-based position and the referenced layer blob."@en ;
+    rdfs:comment "The manifest orders descriptor occurrences from the base layer upwards. A blob may recur in the same stack or in a different stack."@en ;
+    rdfs:seeAlso <https://specs.opencontainers.org/image-spec/manifest/> ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:subClassOf prov:Entity .
+
+oci:hasLayerDescriptor a owl:ObjectProperty ;
+    rdfs:label "has layer descriptor"@en ;
+    IAO:0000115 "Associates a manifest with an entry in its layers array."@en ;
+    rdfs:domain oci:ImageManifest ;
+    rdfs:range oci:LayerDescriptor ;
+    rdfs:isDefinedBy oci: .
+
+oci:descriptorLayer a owl:ObjectProperty ;
+    rdfs:label "descriptor layer"@en ;
+    IAO:0000115 "The layer blob referenced by one manifest entry."@en ;
+    rdfs:domain oci:LayerDescriptor ;
+    rdfs:range oci:ImageLayer ;
+    rdfs:isDefinedBy oci: .
+
+oci:descriptorIndex a owl:DatatypeProperty ;
+    rdfs:label "descriptor index"@en ;
+    IAO:0000115 "The zero-based position of this occurrence in its manifest's layers array."@en ;
+    rdfs:domain oci:LayerDescriptor ;
+    rdfs:range xsd:integer ;
+    rdfs:isDefinedBy oci: .
+
+oci:derivedFromImage a owl:ObjectProperty ;
+    rdfs:label "derived from image"@en ;
+    IAO:0000115 "Base-image lineage: this manifest is derived FROM a base image (FROM ubi9/ubi-minimal@sha256:...)."@en ;
+    rdfs:comment "Base image lineage (FROM)"@en ;
+    rdfs:domain oci:ImageManifest ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range oci:ImageManifest ;
+    rdfs:subPropertyOf prov:wasDerivedFrom .
+
+oci:installedPackage a owl:ObjectProperty ;
+    rdfs:label "installed package in image"@en ;
+    IAO:0000115 "OS package (rpmdb/dpkg/apk db entry) installed in this image/layer context. Distinguish from unmanaged filesystem artifacts via containsFile/materializesPackage."@en ;
+    rdfs:comment "OS package installed in image"@en ;
+    rdfs:domain oci:ImageManifest ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range pkg:Package .
+
+oci:installedInLayer a owl:ObjectProperty ;
+    owl:deprecated true ;
+    rdfs:label "installed in layer"@en ;
+    IAO:0000115 "DEPRECATED: Use oci:LayerPackageInstall reification to avoid cross-image contamination when the same Package URI appears in multiple images."@en ;
+    rdfs:comment "Layer where package/file was introduced (deprecated — use LayerPackageInstall)"@en ;
+    rdfs:domain pkg:Package ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range oci:ImageLayer .
+
+oci:LayerPackageInstall a owl:Class ;
+    rdfs:label "layer package install"@en ;
+    IAO:0000115 "Reified: in a specific image/layer context, a package is installed. Prevents cross-image contamination."@en ;
+    rdfs:comment "Reified layer-scoped package installation"@en ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:subClassOf prov:Entity .
+
+oci:layerInstallImage a owl:ObjectProperty ;
+    rdfs:label "layer install image"@en ;
+    IAO:0000115 "Image context of this layer-scoped install."@en ;
+    rdfs:comment "Image of this layer install"@en ;
+    rdfs:domain oci:LayerPackageInstall ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range oci:ImageManifest ;
+    owl:propertyChainAxiom ( oci:layerInstallDescriptor [ owl:inverseOf oci:hasLayerDescriptor ] ) .
+
+oci:layerInstallLayer a owl:ObjectProperty ;
+    rdfs:label "layer install layer"@en ;
+    IAO:0000115 "Layer that introduced this package in this image."@en ;
+    rdfs:comment "Layer of this layer install"@en ;
+    rdfs:domain oci:LayerPackageInstall ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range oci:ImageLayer ;
+    owl:propertyChainAxiom ( oci:layerInstallDescriptor oci:descriptorLayer ) .
+
+oci:layerInstallDescriptor a owl:ObjectProperty ;
+    rdfs:label "installation layer descriptor"@en ;
+    IAO:0000115 "The particular occurrence of a layer where this package installation was recorded."@en ;
+    rdfs:comment "The occurrence determines the manifest and layer of this historical installation. Final inventory requires a separate observation."@en ;
+    rdfs:domain oci:LayerPackageInstall ;
+    rdfs:range oci:LayerDescriptor ;
+    rdfs:isDefinedBy oci: .
+
+oci:layerInstallPackage a owl:ObjectProperty ;
+    rdfs:label "layer install package"@en ;
+    IAO:0000115 "Package installed in this layer/image context."@en ;
+    rdfs:comment "Package of this layer install"@en ;
+    rdfs:domain oci:LayerPackageInstall ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range pkg:Package .
+
+oci:containsFile a owl:ObjectProperty ;
+    rdfs:label "contains file"@en ;
+    IAO:0000115 "Image/manifest/layer contains an InstalledFile (covers both OS-package files and unmanaged language artifacts like JARs in /app/lib)."@en ;
+    rdfs:comment "A layer-level file is an input to applying filesystem changesets. Use observedFile on an InventoryObservation to record which bytes survived in a particular final filesystem."@en ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range pkg:InstalledFile .
+
+oci:whiteoutFor a owl:DatatypeProperty ;
+    rdfs:label "whiteout for"@en ;
+    IAO:0000115 "A whiteout marker in a changeset that removes a lower path or makes a directory opaque to children from lower layers."@en ;
+    rdfs:comment "A collector applies whiteouts before adding entries from the same layer. A later layer can recreate a path. Changes to a file do not establish that its package database entry was removed."@en ;
+    rdfs:seeAlso <https://specs.opencontainers.org/image-spec/layer/#whiteouts> ;
+    rdfs:domain oci:ImageLayer ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:string .
+
+oci:ociPurl a owl:DatatypeProperty ;
+    rdfs:label "OCI PURL"@en ;
+    IAO:0000115 "pkg:oci PURL for this image manifest (e.g. pkg:oci/library/ubuntu@sha256:abc?arch=amd64). Bridge to package inventory."@en ;
+    rdfs:comment "OCI PURL for image manifest"@en ;
+    rdfs:domain oci:ImageManifest ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:anyURI .
+
+oci:platformVariant a owl:DatatypeProperty ;
+    rdfs:label "platform variant"@en ;
+    IAO:0000115 "OCI platform variant (e.g. v8 for arm64)."@en ;
+    rdfs:comment "Platform variant"@en ;
+    rdfs:domain oci:ImageManifest ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:string .
+
+oci:imageTag a owl:DatatypeProperty ;
+    rdfs:label "image tag"@en ;
+    IAO:0000115 "A mutable registry reference to an image manifest or an image index, such as latest or 1.2.3."@en ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( oci:ImageManifest oci:ImageIndex ) ] ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:string .
+
+oci:configDigest a owl:DatatypeProperty ;
+    rdfs:label "config digest"@en ;
+    IAO:0000115 "OCI image config blob digest."@en ;
+    rdfs:comment "Config digest"@en ;
+    rdfs:domain oci:ImageManifest ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:string .
+
+oci:layerSize a owl:DatatypeProperty ;
+    rdfs:label "layer size"@en ;
+    IAO:0000115 "Compressed layer size in bytes."@en ;
+    rdfs:comment "Layer size"@en ;
+    rdfs:domain oci:ImageLayer ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:range xsd:long .
+
+oci:InventoryObservation a owl:Class ;
+    rdfs:label "final image inventory observation"@en ;
+    IAO:0000115 "A versioned method's observation of one scope of a digest-addressed platform manifest at a particular data snapshot."@en ;
+    rdfs:comment "File observations refer to the resulting filesystem after the changesets were applied in order. For an absence claim, require complete coverage of every relevant scope for the same manifest and snapshot, and resolve every relevant candidate. Missing coverage leaves the answer unknown."@en ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:subClassOf prov:Entity .
+
+oci:inventoryManifest a owl:ObjectProperty ;
+    rdfs:label "inventory manifest"@en ;
+    IAO:0000115 "The digest-addressed platform manifest whose final content was examined."@en ;
+    rdfs:domain oci:InventoryObservation ;
+    rdfs:range oci:ImageManifest ;
+    rdfs:isDefinedBy oci: .
+
+oci:inventorySnapshot a owl:ObjectProperty ;
+    rdfs:label "inventory snapshot"@en ;
+    IAO:0000115 "An immutable collection snapshot recording the source and time of the inventory evidence."@en ;
+    rdfs:domain oci:InventoryObservation ;
+    rdfs:range pkg:DataSnapshot ;
+    rdfs:isDefinedBy oci: .
+
+oci:inventoryMethod a owl:DatatypeProperty ;
+    rdfs:label "inventory method"@en ;
+    IAO:0000115 "Identifier of the collector and versioned rules that define what was inspected in this scope."@en ;
+    rdfs:domain oci:InventoryObservation ;
+    rdfs:range xsd:string ;
+    rdfs:isDefinedBy oci: .
+
+oci:InventoryScopeScheme a skos:ConceptScheme ;
+    skos:prefLabel "final image inventory scope"@en ;
+    rdfs:isDefinedBy oci: .
+
+oci:scope-os-packages a skos:Concept ;
+    skos:inScheme oci:InventoryScopeScheme ;
+    skos:prefLabel "installed OS package records"@en ;
+    skos:definition "Entries in the package databases of the final image filesystem."@en .
+
+oci:scope-merged-files a skos:Concept ;
+    skos:inScheme oci:InventoryScopeScheme ;
+    skos:prefLabel "merged filesystem files"@en ;
+    skos:definition "Candidate software artifacts at surviving filesystem paths, including files placed outside package-manager control."@en ;
+    skos:scopeNote "For Linux, record absolute paths of regular directory entries in the merged tree before following symbolic links. Spell each entry with one slash between components, without dot or parent components or a trailing slash. Coverage of these entries does not establish what an aliased pathname would resolve to."@en .
+
+oci:scope-nested-archives a skos:Concept ;
+    skos:inScheme oci:InventoryScopeScheme ;
+    skos:prefLabel "nested archive members"@en ;
+    skos:definition "Candidate component occurrences discovered inside archives that survive in the merged filesystem, including recursively embedded members within the method's scope."@en .
+
+oci:inventoryScope a owl:ObjectProperty ;
+    rdfs:label "inventory scope"@en ;
+    IAO:0000115 "The part of the image enumerated by this observation, identified by a concept in InventoryScopeScheme."@en ;
+    rdfs:domain oci:InventoryObservation ;
+    rdfs:range skos:Concept ;
+    rdfs:isDefinedBy oci: .
+
+oci:inventoryComplete a owl:DatatypeProperty ;
+    rdfs:label "inventory complete"@en ;
+    IAO:0000115 "True when the method finished enumerating candidates throughout the declared scope. False records partial coverage, for example when a relevant archive could not be opened."@en ;
+    rdfs:comment "An observed candidate of unknown identity or version still requires assessment even when enumeration completed. Completeness applies only to this observation's manifest, snapshot, method and scope."@en ;
+    rdfs:domain oci:InventoryObservation ;
+    rdfs:range xsd:boolean ;
+    rdfs:isDefinedBy oci: .
+
+oci:observedPackage a owl:ObjectProperty ;
+    rdfs:label "observed installed package"@en ;
+    IAO:0000115 "A concrete package recorded in the final OS package database by this observation."@en ;
+    rdfs:comment "Identify the observed build with one version resource and one version string. An RPM version can also carry its epoch and release."@en ;
+    rdfs:domain oci:InventoryObservation ;
+    rdfs:range pkg:Package ;
+    rdfs:isDefinedBy oci: .
+
+oci:observedFile a owl:ObjectProperty ;
+    rdfs:label "observed final file"@en ;
+    IAO:0000115 "A surviving candidate file or archive member witnessed by a merged-files or nested-archives observation, including candidates whose package identity is unresolved."@en ;
+    rdfs:comment "Use installedFilePath for the final filesystem path and fileSubpath for an archive member. Record identification with materializesPackage and the observed bytes with hasChecksumOnFile. Partial scans may report positive witnesses."@en ;
+    rdfs:domain oci:InventoryObservation ;
+    rdfs:range pkg:InstalledFile ;
+    rdfs:isDefinedBy oci: .
+
+[] a owl:AllDisjointClasses ;
+    owl:members ( oci:ImageIndex oci:ImageManifest oci:ImageLayer oci:LayerPackageInstall oci:LayerDescriptor oci:InventoryObservation ) .
+
+oci: a owl:Ontology ;
+    rdfs:isDefinedBy oci: ;
+    rdfs:label "OCI Container Image Ontology"@en ;
+    dcterms:abstract "OCI Image Index → platform Manifest → ordered ImageLayer stack, base-image lineage, and effective runtime inventory (OS packages + unmanaged language artifacts) respecting whiteouts. Bridges to core Package/PackageIdentity and InstalledFile." ;
+    dcterms:created "2026-12-02"^^xsd:date ;
+    dcterms:creator <https://packagegraph.github.io/> ;
+    dcterms:description "Ontology for OCI container images: manifests, layers, base-image lineage, and inventory." ;
+    dcterms:license <https://creativecommons.org/publicdomain/zero/1.0/> ;
+    dcterms:title "OCI Container Image Ontology" ;
+    owl:imports pkg: ;
+    dcterms:modified "2026-12-02"^^xsd:date ;
+    owl:versionIRI <https://purl.org/packagegraph/ontology/oci/0.15.0> ;
+    rdfs:seeAlso <https://purl.org/packagegraph/ontology/oci/shapes> ;
+    owl:versionInfo "0.15.0" .

@@ -8,6 +8,7 @@ from rdflib import Graph, Literal, Namespace
 
 ROOT = Path(__file__).resolve().parents[1]
 EX = Namespace("https://example.org/cq-xd-04/")
+PKG = Namespace("https://purl.org/packagegraph/ontology/core#")
 
 
 def documented_query(cq_id):
@@ -51,6 +52,17 @@ class SharedUpstreamProjectsTests(unittest.TestCase):
             "distroCount": Literal(3),
             "distros": {"Fedora", "Debian", "Arch Linux"},
         }])
+
+    def test_unpackaged_project_in_the_same_repository_has_no_coverage(self):
+        self.assertNotIn(EX.unpackagedHelper, [row["upstream"] for row in self.rows])
+
+    def test_project_coverage_follows_the_package_evidence_without_a_repository(self):
+        graph = Graph().parse(ROOT / "tests/competency-questions/cq-xd-04.ttl")
+        graph.remove((None, PKG.projectRepository, None))
+        self.assertEqual(
+            [(row.upstream, int(row.distroCount)) for row in graph.query(documented_query("CQ-XD-04"))],
+            [(EX.sharedProject, 3)],
+        )
 
     def test_multiple_versions_and_releases_in_one_distribution_do_not_qualify(self):
         self.assertEqual(

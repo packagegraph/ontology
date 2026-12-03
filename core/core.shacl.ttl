@@ -62,6 +62,38 @@ pkg:CapabilityShape a sh:NodeShape ;
             sh:path pkg:capabilityName ] ;
     sh:targetClass pkg:Capability .
 
+pkg:CapabilityVersionShape a sh:NodeShape ;
+    sh:property [ sh:datatype xsd:string ; sh:maxCount 1 ; sh:message "capabilityNamespace at most one."@en ; sh:path pkg:capabilityNamespace ],
+        [ sh:datatype xsd:string ; sh:maxCount 1 ; sh:message "capabilityVersion at most one."@en ; sh:path pkg:capabilityVersion ],
+        [ sh:datatype xsd:anyURI ; sh:maxCount 1 ; sh:message "capabilityPurl at most one PURL."@en ; sh:path pkg:capabilityPurl ] ;
+    sh:targetClass pkg:Capability .
+
+pkg:PackageCorrespondenceShape a sh:NodeShape ;
+    sh:targetClass pkg:PackageCorrespondence ;
+    sh:targetObjectsOf pkg:packagesUpstream ;
+    sh:targetSubjectsOf pkg:correspondenceTarget, pkg:claimKind ;
+    sh:property [ sh:path [ sh:inversePath pkg:packagesUpstream ] ; sh:class pkg:Package ],
+        [ sh:path pkg:correspondenceTarget ; sh:class pkg:PackageIdentity ; sh:not [ sh:class pkg:Capability ] ; sh:minCount 1 ; sh:maxCount 1 ;
+            sh:message "A correspondence must target exactly one upstream package identity."@en ],
+        [ sh:path pkg:claimKind ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ],
+        [ sh:path pkg:correspondenceAssessedAt ; sh:datatype xsd:dateTime ; sh:minCount 1 ; sh:maxCount 1 ],
+        [ sh:path pkg:correspondenceVersion ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:maxCount 1 ],
+        [ sh:path pkg:correspondenceMethod ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:maxCount 1 ],
+        [ sh:path pkg:correspondenceEvidence ; sh:datatype xsd:string ; sh:pattern "\\S" ],
+        [ sh:path pkg:correspondenceSnapshot ; sh:class pkg:DataSnapshot ; sh:maxCount 1 ] .
+
+pkg:QualifiedPackageCorrespondenceShape a sh:NodeShape ;
+    sh:targetClass pkg:QualifiedPackageCorrespondence ;
+    sh:node pkg:PackageCorrespondenceShape ;
+    sh:property [ sh:path [ sh:inversePath pkg:packagesUpstream ] ; sh:minCount 1 ; sh:maxCount 1 ;
+            sh:node pkg:ResolvedPackageVersionShape ;
+            sh:message "A qualified correspondence must belong to one concrete package with exactly one version."@en ],
+        [ sh:path pkg:claimKind ; sh:in ( "provides" "bundles" "rebuildOfCandidate" "analogousRole" ) ],
+        [ sh:path pkg:correspondenceVersion ; sh:minCount 1 ],
+        [ sh:path pkg:correspondenceEvidence ; sh:minCount 1 ],
+        [ sh:path pkg:correspondenceMethod ; sh:minCount 1 ],
+        [ sh:path pkg:correspondenceSnapshot ; sh:minCount 1 ] .
+
 pkg:ChecksumShape a sh:NodeShape ;
     sh:property [ sh:datatype xsd:string ;
             sh:maxCount 1 ;
@@ -135,14 +167,16 @@ pkg:DependencyShape a sh:NodeShape ;
             sh:message "A dependency must have exactly one target package entity."@en ;
             sh:minCount 1 ;
             sh:path pkg:dependencyTarget ],
-        [ sh:in ( pkg:dependsOn pkg:buildDependsOn pkg:recommends pkg:suggests pkg:enhances pkg:supplements pkg:checkRequires pkg:preDepends pkg:conflicts ) ;
+        [ sh:or (
+                [ sh:in ( pkg:dependsOn pkg:buildDependsOn pkg:recommends pkg:suggests pkg:enhances pkg:supplements pkg:checkRequires pkg:preDepends ) ]
+                [ sh:property [ sh:path [ sh:zeroOrMorePath rdfs:subPropertyOf ] ; sh:hasValue pkg:dependencyRelation ] ]
+            ) ;
             sh:maxCount 1 ;
             sh:message "Dependency type must be a property URI from the dependency property hierarchy."@en ;
             sh:nodeKind sh:IRI ;
             sh:path pkg:dependencyType ],
         [ sh:class pkg:VersionConstraint ;
-            sh:maxCount 1 ;
-            sh:message "A dependency can have at most one version constraint."@en ;
+            sh:message "A dependency can have zero or more version constraints (compound: one per clause)."@en ;
             sh:path pkg:hasVersionConstraint ],
         [ sh:class pkg:Architecture ;
             sh:message "A dependency can specify architecture applicability (architecture-conditional dependencies)."@en ;
@@ -421,14 +455,32 @@ pkg:UpstreamProjectShape a sh:NodeShape ;
 pkg:VersionConstraintShape a sh:NodeShape ;
     sh:property [ sh:datatype xsd:string ;
             sh:maxCount 1 ;
-            sh:message "A version constraint must have exactly one operator."@en ;
-            sh:minCount 1 ;
+            sh:message "A version constraint may have at most one operator (absent for expression-only nodes)."@en ;
             sh:path pkg:versionConstraintOperator ],
         [ sh:datatype xsd:string ;
             sh:maxCount 1 ;
-            sh:message "A version constraint must have exactly one version value."@en ;
-            sh:minCount 1 ;
+            sh:message "A version constraint may have at most one version value (absent for expression-only nodes)."@en ;
             sh:path pkg:versionConstraintValue ] ;
+    sh:targetClass pkg:VersionConstraint .
+
+pkg:VersionConstraintNonEmptyShape a sh:NodeShape ;
+    sh:sparql [ sh:message "A VersionConstraint must carry at least one signal and every operator must have a value (or use constraintExpression)."@en ;
+            sh:select """
+                    PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+                    SELECT $this WHERE {
+                      { FILTER NOT EXISTS { $this pkg:versionConstraintOperator ?op }
+                        FILTER NOT EXISTS { $this pkg:constraintExpression ?e }
+                        FILTER NOT EXISTS { $this pkg:additionalConstraint ?a } }
+                      UNION
+                      { $this pkg:versionConstraintOperator ?op . FILTER NOT EXISTS { $this pkg:versionConstraintValue ?v } }
+                    }
+                """ ] ;
+    sh:targetClass pkg:VersionConstraint .
+
+pkg:CompoundConstraintShape a sh:NodeShape ;
+    sh:property [ sh:datatype xsd:string ; sh:maxCount 1 ; sh:message "constraintExpression at most one."@en ; sh:path pkg:constraintExpression ],
+        [ sh:datatype xsd:string ; sh:in ("and" "or") ; sh:maxCount 1 ; sh:message "constraintCombinator must be 'and' or 'or'."@en ; sh:path pkg:constraintCombinator ],
+        [ sh:class pkg:VersionConstraint ; sh:message "additionalConstraint must be a VersionConstraint."@en ; sh:path pkg:additionalConstraint ] ;
     sh:targetClass pkg:VersionConstraint .
 
 pkg:VersionShape a sh:NodeShape ;
@@ -461,11 +513,10 @@ pkg:PackageLinkShape a sh:NodeShape ;
 
 sec:CPEShape a sh:NodeShape ;
     sh:property [ sh:datatype xsd:string ;
-            sh:maxCount 1 ;
             sh:message "A CPE identifier must follow CPE 2.3 format: cpe:2.3:part:vendor:product:version:update:edition:language:sw_edition:target_sw:target_hw:other"@en ;
             sh:path sec:cpeId ;
             sh:pattern "^cpe:2\\.3:[aho]:[^:]+:[^:]+:[^:]+:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*$" ] ;
-    sh:targetClass pkg:PackageIdentity .
+    sh:targetClass pkg:PackageEntity .
 
 pkg:PackageRelationshipShape a sh:NodeShape ;
     sh:property [ sh:class pkg:PackageIdentity ;
@@ -665,3 +716,95 @@ pkg:RebuildOfForkContradictionShape a sh:NodeShape ;
                         FILTER ( ?method IN ( pkg:match-fork-detected, pkg:match-repackage-detected ) )
                     }
                 """ ] .
+
+pkg:DependencyResolutionShape a sh:NodeShape ;
+    sh:property [ sh:path pkg:resolvedForRoot ; sh:class pkg:Package ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A resolution must have exactly one root Package."@en ],
+        [ sh:path pkg:resolvedByMethod ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A resolution must have exactly one method."@en ],
+        [ sh:path pkg:resolvedAgainstSnapshot ; sh:class pkg:DataSnapshot ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A resolution must pin exactly one snapshot."@en ],
+        [ sh:class pkg:ResolvedDependency ; sh:message "Each hasResolvedEdge must be a ResolvedDependency."@en ; sh:path pkg:hasResolvedEdge ] ;
+    sh:targetClass pkg:DependencyResolution ;
+    sh:targetSubjectsOf pkg:hasResolvedEdge, pkg:resolvedForRoot .
+
+pkg:ResolvedDependencyShape a sh:NodeShape ;
+    sh:targetClass pkg:ResolvedDependency ;
+    sh:targetObjectsOf pkg:hasResolvedEdge ;
+    sh:targetSubjectsOf pkg:resolvedFrom, pkg:resolvedTo, pkg:effectiveScope ;
+    sh:property [ sh:path pkg:resolvedFrom ; sh:class pkg:Package ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A resolved edge must have exactly one source Package."@en ],
+        [ sh:path pkg:resolvedTo ; sh:class pkg:Package ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A resolved edge must have exactly one target Package."@en ],
+        [ sh:path pkg:effectiveScope ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:maxCount 1 ;
+            sh:message "An edge can carry one effective scope for its resolution."@en ] .
+
+pkg:ResolvedPackageVersionShape a sh:NodeShape ;
+    sh:class pkg:Package ;
+    sh:not [ sh:class pkg:PackageIdentity ] ;
+    sh:property [ sh:path pkg:hasVersion ; sh:minCount 1 ; sh:maxCount 1 ; sh:class pkg:Version ;
+        sh:node [ sh:property [ sh:path pkg:versionString ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "\\S" ] ] ;
+        sh:message "A package used as version-specific evidence must identify exactly one version resource."@en ] .
+
+pkg:ScopedDependencyResolutionShape a sh:NodeShape ;
+    rdfs:comment "SHACL checks local membership and predecessors. The module and integration validators also run packagegraph.resolutions to verify every member is reachable from this root exclusively through edges of this run, including cycles."@en ;
+    sh:targetClass pkg:ScopedDependencyResolution ;
+    sh:targetSubjectsOf pkg:resolutionScope, pkg:resolutionComplete ;
+    sh:node pkg:DependencyResolutionShape ;
+    sh:nodeKind sh:IRI ;
+    sh:or (
+        [ sh:property [ sh:path pkg:resolutionComplete ; sh:maxCount 0 ] ]
+        [ sh:property [ sh:path pkg:resolutionScope ; sh:minCount 1 ] ]
+    ) ;
+    sh:property [ sh:path pkg:resolutionScope ; sh:nodeKind sh:IRI ; sh:maxCount 1 ;
+            sh:message "Identify the resolver output universe with a single IRI."@en ],
+        [ sh:path pkg:resolutionComplete ; sh:datatype xsd:boolean ; sh:maxCount 1 ],
+        [ sh:path pkg:resolvedForRoot ; sh:nodeKind sh:IRI ; sh:node pkg:ResolvedPackageVersionShape ],
+        [ sh:path ( pkg:hasResolvedEdge [ sh:alternativePath ( pkg:resolvedFrom pkg:resolvedTo ) ] ) ;
+            sh:node pkg:ResolvedPackageVersionShape ],
+        [ sh:path pkg:resolvedByMethod ; sh:pattern "\\S" ],
+        [ sh:path pkg:hasResolvedEdge ; sh:node [
+            sh:property [ sh:path [ sh:inversePath pkg:hasResolvedEdge ] ; sh:minCount 1 ; sh:maxCount 1 ],
+                [ sh:path pkg:effectiveScope ; sh:minCount 1 ]
+        ] ; sh:message "Each scoped edge must belong exclusively to this run and have an effective scope. Record 'unknown' when unavailable."@en ] ;
+    sh:sparql [
+        sh:message "A complete resolution needs an IRI identifying the source evidence for its coverage."@en ;
+        sh:select """
+            PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+            PREFIX prov: <http://www.w3.org/ns/prov#>
+            SELECT $this WHERE {
+                $this pkg:resolutionComplete ?complete .
+                FILTER (?complete = true)
+                FILTER NOT EXISTS {
+                    $this prov:wasDerivedFrom ?source .
+                    FILTER (isIRI(?source) && ?source != $this)
+                }
+            }"""
+    ], [
+        sh:message "A non-root edge must have a predecessor in this resolution."@en ;
+        sh:select """
+            PREFIX pkg: <https://purl.org/packagegraph/ontology/core#>
+            SELECT $this ?value WHERE {
+                $this pkg:resolvedForRoot ?root ; pkg:hasResolvedEdge ?value .
+                ?value pkg:resolvedFrom ?source .
+                FILTER (?source != ?root)
+                FILTER NOT EXISTS {
+                    $this pkg:hasResolvedEdge ?previous .
+                    ?previous pkg:resolvedTo ?source .
+                    FILTER (?previous != ?value)
+                }
+            }"""
+    ] .
+
+pkg:EmbeddedPackageShape a sh:NodeShape ;
+    sh:targetClass pkg:EmbeddedPackage ;
+    sh:targetObjectsOf pkg:hasEmbedding ;
+    sh:targetSubjectsOf pkg:embeddingContainer, pkg:embeddingTarget, pkg:embeddingKind, pkg:embeddingPath ;
+    sh:property [ sh:path [ sh:alternativePath ( pkg:embeddingContainer [ sh:inversePath pkg:hasEmbedding ] ) ] ;
+            sh:class pkg:Package ; sh:minCount 1 ; sh:maxCount 1 ;
+            sh:message "Each embedding identifies one container across both directions of the containment link."@en ],
+        [ sh:path pkg:embeddingTarget ; sh:class pkg:PackageEntity ; sh:minCount 1 ; sh:maxCount 1 ],
+        [ sh:path pkg:embeddingKind ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:maxCount 1 ],
+        [ sh:path pkg:embeddingPath ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:maxCount 1 ] .
+
+pkg:InstalledFileBridgeShape a sh:NodeShape ;
+    sh:property [ sh:datatype xsd:string ; sh:maxCount 1 ; sh:message "installedFilePath must be at most one."@en ; sh:path pkg:installedFilePath ],
+        [ sh:datatype xsd:string ; sh:maxCount 1 ; sh:message "fileSubpath must be at most one."@en ; sh:path pkg:fileSubpath ],
+        [ sh:class pkg:PackageEntity ; sh:message "materializesPackage must be a PackageEntity when present."@en ; sh:path pkg:materializesPackage ],
+        [ sh:class pkg:Checksum ; sh:message "hasChecksumOnFile must be a Checksum."@en ; sh:path pkg:hasChecksumOnFile ] ;
+    sh:targetClass pkg:InstalledFile .
