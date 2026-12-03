@@ -262,6 +262,22 @@ class DeclarationTests(unittest.TestCase):
         self.assertNotIn((EX.package, PKG.directlyDependsOn, EX.provider), graph)
         self.assertIn((EX.package, RDF.type, PKG.Package), graph)
 
+    def test_provision_predicates_entail_different_endpoint_types(self):
+        graph = Graph() + self.ontology
+        graph.add((EX.provider, PKG.provides, EX.virtualName))
+        graph.add((EX.virtualName, RDF.type, PKG.VirtualPackage))
+        graph.add((EX.otherProvider, PKG.providesCapability, EX.otherName))
+        DeductiveClosure(OWLRL_Semantics).expand(graph)
+
+        for endpoint in (EX.provider, EX.virtualName):
+            self.assertIn((endpoint, RDF.type, PKG.PackageEntity), graph)
+            self.assertNotIn((endpoint, RDF.type, PKG.Package), graph)
+            self.assertNotIn((endpoint, RDF.type, PKG.PackageIdentity), graph)
+        self.assertIn((EX.virtualName, RDF.type, PKG.Capability), graph)
+        self.assertIn((EX.otherProvider, RDF.type, PKG.Package), graph)
+        self.assertIn((EX.otherName, RDF.type, PKG.Capability), graph)
+        self.assertNotIn((EX.otherName, RDF.type, PKG.PackageEntity), graph)
+
     def test_documented_queries_preserve_occurrences_and_distinguish_obsoletes(self):
         graph = Graph().parse(ROOT / "ecosystems/rpm/rpm.examples.ttl")
         declarations = set(graph.subjects(RDF.type, RPM.DependencyDeclaration))

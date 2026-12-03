@@ -74,6 +74,8 @@ future details.
 
 ## Verification result and limits
 
+### September review against `60017af`
+
 The required `make lint validate reason test-cq check-version` gates passed
 after the targeting correction. They include 24 RPM tests. The initial shape
 suite failed 55 assertions, URI tests failed four cases, the query regression
@@ -90,6 +92,20 @@ asserting only 301/302; the base-domain assertion also fails. That test file is
 unchanged from main. These results neither invalidate the demonstrated RPM
 invariants nor certify published term dereferenceability. They must not be
 reported as a clean full-suite run or silently removed to obtain one.
+
+### Recheck after PR #20
+
+An RDF graph comparison against the squash commit `6854afc` found three
+added `skos:scopeNote` annotations and zero removed triples in `core/core.ttl`.
+That base already gives `pkg:provides` the domain and range `pkg:PackageEntity`.
+The OWL RL regression checks the inferred types of both endpoints and the
+separate types entailed by `pkg:providesCapability`.
+
+The RPM fixture and an independent manifest now validate separately and in
+union against the core and RPM module shapes, both with inference disabled
+and under RDFS. The source profile still rejects a package dependency or an
+unsupported capability shortcut in the primary.xml export. The two stages are
+documented in the [RPM declaration contract](../rpm-declaration-contract.md#identity-and-validation-boundaries).
 
 ## Deferred correspondence proposal
 
