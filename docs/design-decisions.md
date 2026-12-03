@@ -217,9 +217,9 @@ pkg:heldBy  a owl:ObjectProperty ;
 
 ## DD-VirtualPackage: provides vs providesCapability Bifurcation
 
-**Pattern:** `provides` is Package→Package; `providesCapability` is
-Package→Capability, including VirtualPackage targets. Neither path alone is a
-general dependency-satisfaction procedure.
+`pkg:provides` relates two package entities. `pkg:providesCapability` relates
+a package to a capability, including a virtual package name. Determining
+whether a provider satisfies a dependency requires additional evidence.
 
 **Why the split:**
 
@@ -233,15 +233,18 @@ definition also admits metadata-only references; not every instance is a
 known installable artifact. Lack of a recorded size or checksum does not decide
 class membership.
 
-Do not put a VirtualPackage at the end of `provides`: its range would infer
-Package membership for an entity already classified as a Capability. Keep the
-package-oriented ranges unchanged and use the capability path for virtual names.
+An assertion `ex:provider pkg:provides ex:virtualName` entails
+`pkg:PackageEntity` for both endpoints through the property's domain and
+range. This is the common superclass of `pkg:Package` and
+`pkg:PackageIdentity`. Membership in either subclass requires additional
+evidence. For a virtual name observed in an RPM Provides entry, use
+`pkg:providesCapability` to record the capability the package advertises.
 
 **When to use each:**
 
 | Predicate | Domain | Range | Use Case |
 |---|---|---|---|
-| `provides` | Package | Package | An independently justified package-to-package provision assertion; not a virtual name or an unresolved token |
+| `provides` | PackageEntity | PackageEntity | Evidence supports provision between two identified package entities |
 | `providesCapability` | Package | Capability | A package provides a virtual name such as `mail-transport-agent`, or a named library capability |
 
 **Worked example (illustrative identifiers, not an identifier minting policy):**
@@ -276,10 +279,9 @@ matching semantics require separate assessment; an empty result in an incomplete
 graph is not proof of unsatisfiability. See the
 [bounded RPM declaration contract](rpm-declaration-contract.md).
 
-**Historical correction:** Earlier text contradicted the Capability classification
-by using `provides` for a VirtualPackage. The correction is the predicate, not
-adding Package typing or manufacturing a package name. Missing size/checksum
-values alone would not establish non-membership under OWL's open-world semantics.
+An earlier version of the example used `pkg:provides` for the virtual name.
+That predicate added a `pkg:PackageEntity` classification without evidence
+for it. The example now records the observed capability directly.
 
 ---
 
